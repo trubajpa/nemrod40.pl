@@ -141,6 +141,7 @@ service cloud.firestore {
     }
 
     match /circleMembers/{id} { allow read: if isMember(); allow write: if false; }
+    match /memberPortraits/{uid} { allow get: if isMember(); allow list, write: if false; }
 
     match /authorizedUsers/{email} {
       allow get: if isAdmin() || (hasEmail() && request.auth.token.email.lower() == email);

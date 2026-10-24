@@ -1,7 +1,10 @@
 import { doc, getDocFromServer } from 'firebase/firestore'
 import { db } from '../lib/firebase'
 
-export interface CircleMember { firstName: string; lastName: string }
+export interface CircleMember { firstName: string; lastName: string; uid?: string; portraitPath?: string }
+export function validPortraitPath(uid: string, path: string) {
+  return /^[A-Za-z0-9_-]{1,128}$/.test(uid) && new RegExp(`^memberPortraits/${uid}/[a-f0-9]{64}\\.png$`).test(path)
+}
 const collator = new Intl.Collator('pl')
 export function sortMembers(members: CircleMember[]) {
   return [...members].sort((a, b) => collator.compare(a.lastName, b.lastName) || collator.compare(a.firstName, b.firstName))
@@ -18,5 +21,7 @@ export async function loadCircleMembers(): Promise<CircleMember[]> {
     || !person.firstName.trim() || !person.lastName.trim())) {
     throw new Error('Lista członków jest chwilowo niedostępna.')
   }
-  return sortMembers(members.map(({ firstName, lastName }) => ({ firstName, lastName })))
+  return sortMembers(members.map(({ firstName, lastName, uid, portraitPath }) => ({ firstName, lastName,
+    ...(typeof uid === 'string' && typeof portraitPath === 'string' && validPortraitPath(uid, portraitPath) ? { uid, portraitPath } : {}),
+  })))
 }

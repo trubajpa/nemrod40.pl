@@ -9,6 +9,14 @@ service firebase.storage {
     function admin() { return member() && firestore.get(/databases/(default)/documents/authorizedUsers/$(request.auth.token.email.lower())).data.role == 'admin'; }
     function post(id) { return firestore.get(/databases/(default)/documents/announcements/$(id)).data; }
     function published(id) { return post(id).get('ready', false) == true && post(id).get('publicStatus', 'private') == 'approved' && post(id).placements.hasAny(['news','activity']); }
+    match /memberPortraits/{uid}/{file} {
+      allow get: if member()
+        && firestore.exists(/databases/(default)/documents/memberPortraits/$(uid))
+        && firestore.get(/databases/(default)/documents/memberPortraits/$(uid)).data.enabled == true
+        && firestore.get(/databases/(default)/documents/memberPortraits/$(uid)).data.consentGranted == true
+        && firestore.get(/databases/(default)/documents/memberPortraits/$(uid)).data.path == 'memberPortraits/' + uid + '/' + file;
+      allow list, write: if false;
+    }
     match /publications/{id}/{file} {
       allow get: if member() || (published(id) && ('publications/' + id + '/' + file) in post(id).photos);
       allow list: if false;

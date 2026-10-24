@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { loadCircleMembers, searchName, type CircleMember } from '../members/directory'
+import { MemberPortrait } from '../members/MemberPortrait'
 import './circleMembers.css'
 
 export function CircleMembersPage() {
@@ -23,7 +24,10 @@ export function CircleMembersPage() {
     {loading ? <p role="status">Wczytujemy listę członków…</p> : error ? <p role="alert">{error}</p> : <>
       <label className="circle-members-search">Szukaj po imieniu lub nazwisku<input type="search" value={query} onChange={event => setQuery(event.target.value)} /></label>
       <p role="status">Wyświetlono {visible.length} z {members.length} osób.</p>
-      {visible.length ? <ul className="circle-members-list" aria-label="Członkowie koła">{visible.map(person => <li key={`${person.lastName}-${person.firstName}`}>{person.firstName} {person.lastName}</li>)}</ul> : <p>Brak osób pasujących do wyszukiwania.</p>}
+      {visible.length ? <ul className="circle-members-list" aria-label="Członkowie koła">{visible.map(person => <li key={`${person.lastName}-${person.firstName}`}>
+        {person.uid && person.portraitPath && <MemberPortrait uid={person.uid} path={person.portraitPath} />}
+        <span>{person.firstName} {person.lastName}</span>
+      </li>)}</ul> : <p>Brak osób pasujących do wyszukiwania.</p>}
     </>}
   </div></section>
 }

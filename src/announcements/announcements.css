@@ -15,3 +15,10 @@
 .publications-feed { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 1.5rem; }
 .announcement-card input[type=checkbox], .announcement-card input[type=radio] { width: auto; }
 .announcement-card fieldset label { display: flex; align-items: center; gap: .5rem; }
+.publication-editor { border-top: 1px solid #dce3dc; padding-top: 1rem; }
+.publication-editor fieldset { border: 0; padding: 0; min-width: 0; }
+.publication-editor > fieldset > label { display: grid; align-items: start; margin-bottom: .8rem; }
+.publication-edit-gallery { display: grid; gap: 1rem; padding-left: 1.5rem; }
+.publication-edit-gallery li { padding: .75rem; border: 1px solid #dce3dc; border-radius: .5rem; overflow-wrap: anywhere; }
+.publication-edit-gallery img { display: block; max-width: 100%; width: 180px; height: 120px; object-fit: contain; margin-bottom: .5rem; }
+.publication-edit-gallery button, .publication-editor > fieldset > button { margin: .25rem; }

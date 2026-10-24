@@ -4,6 +4,7 @@ import type { Kind, Placement } from './model'
 import { photoStorageEnabled } from '../devices/photoStorage'
 export function PublicationForm({ name }: { name: string }) {
   const [subject, setSubject] = useState(''), [body, setBody] = useState(''), [kind, setKind] = useState<Kind>('inne')
+  const [category, setCategory] = useState(''), [dateLabel, setDateLabel] = useState('')
   const [placements, setPlacements] = useState<Placement[]>(['members']), [files, setFiles] = useState<File[]>([]), [main, setMain] = useState<File | null>(null)
   const [busy, setBusy] = useState(false), [message, setMessage] = useState('')
   const requested = placements.some(value => value !== 'members')
@@ -11,8 +12,8 @@ export function PublicationForm({ name }: { name: string }) {
     event.preventDefault(); if (busy || !subject.trim() || !body.trim()) return
     setBusy(true); setMessage('')
     try {
-      await createPublication(subject, body, kind, name, placements, files, Math.max(0, files.indexOf(main!)))
-      setSubject(''); setBody(''); setFiles([]); setMain(null); setMessage(requested ? 'Wpis dostępny dla członków. Publikacja publiczna oczekuje na zatwierdzenie administratora.' : 'Wpis dostępny tylko dla zalogowanych członków.')
+      await createPublication(subject, body, kind, name, placements, files, Math.max(0, files.indexOf(main!)), { category, dateLabel })
+      setSubject(''); setBody(''); setCategory(''); setDateLabel(''); setFiles([]); setMain(null); setMessage(requested ? 'Wpis dostępny dla członków. Publikacja publiczna oczekuje na zatwierdzenie administratora.' : 'Wpis dostępny tylko dla zalogowanych członków.')
     } catch { setMessage('Nie udało się zapisać wpisu lub zdjęć. Wpis nie został opublikowany; spróbuj ponownie.') }
     finally { setBusy(false) }
   }
@@ -22,6 +23,9 @@ export function PublicationForm({ name }: { name: string }) {
   return <form className="announcement-card" onSubmit={event => void submit(event)}><h2>Dodaj wpis</h2>
     <label>Tytuł<input value={subject} onChange={event => setSubject(event.target.value)} required maxLength={160} disabled={busy} /></label>
     <label>Typ<select value={kind} onChange={event => setKind(event.target.value as Kind)} disabled={busy}>{kinds.map(value => <option key={value}>{value}</option>)}</select></label>
+    <label>Kategoria<input value={category} onChange={event => setCategory(event.target.value)} maxLength={80} disabled={busy} placeholder="np. Edukacja przyrodnicza" /></label>
+    <label>Data wydarzenia (opcjonalnie)<input value={dateLabel} onChange={event => setDateLabel(event.target.value)} maxLength={80} disabled={busy} placeholder="np. wrzesień 2026" /></label>
+    <p>Możesz podać miesiąc i rok, bez zgadywania dnia wydarzenia. Data utworzenia wpisu zapisze się automatycznie.</p>
     <label>Treść<textarea value={body} onChange={event => setBody(event.target.value)} required maxLength={10000} disabled={busy} /></label>
     <fieldset disabled={busy}><legend>Miejsca wyświetlania</legend><label><input type="checkbox" checked disabled />Informacje dla członków</label>{([['news', 'Aktualności'], ['activity', 'Działalność']] as const).map(([value, label]) => <label key={value}><input type="checkbox" checked={placements.includes(value)} onChange={event => setPlacements(current => event.target.checked ? [...current, value] : current.filter(item => item !== value))} />{label}</label>)}</fieldset>
     <p role="status">{requested ? 'Publikacja publiczna wymaga zatwierdzenia administratora. Do tego czasu wpis i zdjęcia zobaczą tylko zalogowani członkowie.' : 'Tylko dla zalogowanych — wpis i zdjęcia nie będą publiczne.'}</p>

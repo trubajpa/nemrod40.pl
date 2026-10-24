@@ -69,12 +69,24 @@ service cloud.firestore {
     function postPath(id) { return /databases/$(database)/documents/announcements/$(id); }
     function postReady(id) { return exists(postPath(id)) && get(postPath(id)).data.get('ready', true) == true; }
     function publicPost(data) { return data.get('ready', false) == true && data.get('publicStatus', 'private') == 'approved' && data.placements.hasAny(['news','activity']); }
-    function photoAt(data, id, index) { return data.photos.size() <= index || (data.photos[index] is string && data.photos[index].matches('publications/' + id + '/[A-Za-z0-9_.-]+')); }
-    function gallery(data, id) {
+    function photoAt(data, id, index, existing) { return data.photos.size() <= index || (data.photos[index] is string && (data.photos[index].matches('publications/' + id + '/[A-Za-z0-9_.-]+') || data.photos[index] in existing)); }
+    function gallery(data, id, existing) {
       return data.photos is list && data.photos.size() <= 12 && data.photos.toSet().size() == data.photos.size()
         && data.mainPhoto is string && ((data.photos.size() == 0 && data.mainPhoto == '') || data.mainPhoto in data.photos)
-        && photoAt(data,id,0) && photoAt(data,id,1) && photoAt(data,id,2) && photoAt(data,id,3) && photoAt(data,id,4) && photoAt(data,id,5)
-        && photoAt(data,id,6) && photoAt(data,id,7) && photoAt(data,id,8) && photoAt(data,id,9) && photoAt(data,id,10) && photoAt(data,id,11);
+        && photoAt(data,id,0,existing) && photoAt(data,id,1,existing) && photoAt(data,id,2,existing) && photoAt(data,id,3,existing) && photoAt(data,id,4,existing) && photoAt(data,id,5,existing)
+        && photoAt(data,id,6,existing) && photoAt(data,id,7,existing) && photoAt(data,id,8,existing) && photoAt(data,id,9,existing) && photoAt(data,id,10,existing) && photoAt(data,id,11,existing);
+    }
+    function publicationMetadata(data) {
+      return (!('category' in data) || (data.category is string && data.category.size() <= 80))
+        && (!('dateLabel' in data) || (data.dateLabel is string && data.dateLabel.size() <= 80));
+    }
+    function editablePublication(data) {
+      return data.subject is string && data.subject.size() > 0 && data.subject.size() <= 160
+        && data.body is string && data.body.size() > 0 && data.body.size() <= 10000
+        && data.kind in ['impreza','spotkanie','ustalenie','czyn','aktualność','inne']
+        && data.placements is list && data.placements.size() <= 3 && data.placements.hasAll(['members'])
+        && data.placements.hasOnly(['news','activity','members']) && data.placements.toSet().size() == data.placements.size()
+        && publicationMetadata(data);
     }
     function validReaction(data, uid) {
       return data.keys().hasAll(['uid','type','createdAt','updatedAt']) && data.keys().hasOnly(['uid','type','createdAt','updatedAt'])
@@ -84,7 +96,8 @@ service cloud.firestore {
       allow read: if isMember() || publicPost(resource.data);
       allow create: if isMember() && id.matches('[A-Za-z0-9_-]+') && !id.matches('legacy-.*')
         && request.resource.data.keys().hasAll(['subject','body','kind','authorUid','authorName','createdAt','placements','publicStatus','ready','photos','mainPhoto','approvedBy','approvedAt'])
-        && request.resource.data.keys().hasOnly(['subject','body','kind','authorUid','authorName','createdAt','placements','publicStatus','ready','photos','mainPhoto','approvedBy','approvedAt'])
+        && request.resource.data.keys().hasOnly(['subject','body','kind','authorUid','authorName','createdAt','placements','publicStatus','ready','photos','mainPhoto','approvedBy','approvedAt','category','dateLabel'])
+        && publicationMetadata(request.resource.data)
         && announcementAuthor(request.resource.data)
         && request.resource.data.subject is string && request.resource.data.subject.size() > 0 && request.resource.data.subject.size() <= 160
         && request.resource.data.body is string && request.resource.data.body.size() > 0 && request.resource.data.body.size() <= 10000
@@ -97,12 +110,20 @@ service cloud.firestore {
         && ((request.resource.data.placements.hasAny(['news','activity']) && request.resource.data.publicStatus == 'pending')
           || (!request.resource.data.placements.hasAny(['news','activity']) && request.resource.data.publicStatus == 'private'));
       allow update: if isMember() && ((resource.data.authorUid == request.auth.uid && resource.data.ready == false
-          && request.resource.data.ready == true && gallery(request.resource.data,id)
+          && request.resource.data.ready == true && gallery(request.resource.data,id,[])
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['photos','mainPhoto','ready']))
         || (isAdmin() && resource.data.ready == true && resource.data.publicStatus == 'pending'
           && request.resource.data.publicStatus == 'approved' && resource.data.placements.hasAny(['news','activity'])
           && request.resource.data.approvedBy == request.auth.uid && request.resource.data.approvedAt == request.time
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['publicStatus','approvedBy','approvedAt'])));
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['publicStatus','approvedBy','approvedAt']))
+        || (isAdmin() && resource.data.ready == true && request.resource.data.ready == true
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['subject','body','kind','category','dateLabel','placements','photos','mainPhoto','publicStatus','approvedBy','approvedAt','updatedAt','updatedBy','editVersion'])
+          && editablePublication(request.resource.data) && gallery(request.resource.data,id,resource.data.get('photos',[]))
+          && request.resource.data.editVersion == resource.data.get('editVersion',0) + 1
+          && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == request.auth.uid
+          && request.resource.data.approvedBy == null && request.resource.data.approvedAt == null
+          && ((request.resource.data.placements.hasAny(['news','activity']) && request.resource.data.publicStatus == 'pending')
+            || (!request.resource.data.placements.hasAny(['news','activity']) && request.resource.data.publicStatus == 'private'))));
       allow delete: if false;
       match /comments/{commentId} {
         allow read: if isMember();

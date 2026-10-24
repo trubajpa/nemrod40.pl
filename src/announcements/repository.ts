@@ -8,6 +8,11 @@ export type Announcement = Publication
 export type Reaction = 'heart'
 export interface Comment { id: string; body: string; authorName: string; createdAt: number }
 export interface Vote { uid: string; type: string }
+export interface PublicationMetadata { category?: string; dateLabel?: string }
+export interface PublicationEditInput {
+  subject: string; body: string; kind: Kind; category: string; dateLabel: string
+  placements: Placement[]; photos: (string | File)[]; mainPhoto: string | File | null
+}
 const uid = () => { if (!auth.currentUser) throw new Error('Zaloguj się ponownie.'); return auth.currentUser.uid }
 const time = (value: { toMillis?: () => number } | undefined) => value?.toMillis?.() ?? 0
 export function subscribePublications(placement: Placement, member: boolean, next: (rows: Publication[]) => void, error: () => void) {
@@ -17,19 +22,48 @@ export function subscribePublications(placement: Placement, member: boolean, nex
 export function subscribeAnnouncements(next: (rows: Publication[]) => void, error: () => void) {
   return subscribePublications('members', true, next, error)
 }
+export function subscribePublication(id: string, next: (item: Publication | null) => void, error: () => void) {
+  return onSnapshot(doc(db, 'announcements', id), snapshot => next(snapshot.exists() ? normalizePublication(snapshot.id, snapshot.data()) : null), error)
+}
 export function subscribeDetails(id: string, comments: (rows: Comment[]) => void, votes: (rows: Vote[]) => void, error: () => void) {
   const stopComments = onSnapshot(collection(db, 'announcements', id, 'comments'), snapshot => comments(snapshot.docs.map(row => ({ ...row.data(), id: row.id, createdAt: time(row.data().createdAt) }) as Comment).sort((a, b) => a.createdAt - b.createdAt)), error)
   const stopVotes = onSnapshot(collection(db, 'announcements', id, 'reactions'), snapshot => votes(snapshot.docs.map(row => ({ uid: row.id, type: row.data().type }))), error)
   return () => { stopComments(); stopVotes() }
 }
-export async function createPublication(subject: string, body: string, kind: Kind, authorName: string, placements: Placement[], files: File[] = [], mainIndex = 0) {
+export async function createPublication(subject: string, body: string, kind: Kind, authorName: string, placements: Placement[], files: File[] = [], mainIndex = 0, metadata: PublicationMetadata = {}) {
   if (files.length > 12) throw new Error('Maksymalnie 12 zdjęć.')
+  if ((metadata.category?.length ?? 0) > 80 || (metadata.dateLabel?.length ?? 0) > 80) throw Error('Kategoria i data mogą mieć maksymalnie 80 znaków.')
   const selected = [...new Set<Placement>(['members', ...placements])]
-  const ref = await addDoc(collection(db, 'announcements'), { subject: subject.trim(), body: body.trim(), kind, authorName, authorUid: uid(), createdAt: serverTimestamp(), placements: selected, publicStatus: selected.some(value => value !== 'members') ? 'pending' : 'private', photos: [], mainPhoto: '', ready: false, approvedBy: null, approvedAt: null })
+  const ref = await addDoc(collection(db, 'announcements'), { subject: subject.trim(), body: body.trim(), kind, authorName, authorUid: uid(), createdAt: serverTimestamp(), placements: selected, publicStatus: selected.some(value => value !== 'members') ? 'pending' : 'private', photos: [], mainPhoto: '', ready: false, approvedBy: null, approvedAt: null,
+    ...(metadata.category !== undefined ? { category: metadata.category.trim() } : {}), ...(metadata.dateLabel !== undefined ? { dateLabel: metadata.dateLabel.trim() } : {}) })
   const photos: string[] = []
   for (const file of files) photos.push(await uploadPublicationPhoto(ref.id, file))
   await updateDoc(ref, { photos, mainPhoto: photos[mainIndex] ?? '', ready: true })
   return ref.id
+}
+export async function updatePublication(item: Publication, input: PublicationEditInput) {
+  const subject = input.subject.trim(), body = input.body.trim()
+  if (!subject || subject.length > 160 || !body || body.length > 10000 || !kinds.includes(input.kind) || input.category.length > 80 || input.dateLabel.length > 80) throw Error('Popraw tytuł, treść, kategorię lub datę wpisu.')
+  if (input.placements.some(value => !['members', 'news', 'activity'].includes(value))) throw Error('Nieprawidłowe miejsce wyświetlania.')
+  if (input.photos.length > 12 || new Set(input.photos).size !== input.photos.length || (input.photos.length ? !input.photos.includes(input.mainPhoto!) : input.mainPhoto !== null)) throw Error('Wybierz zdjęcie główne i maksymalnie 12 różnych zdjęć.')
+  for (const photo of input.photos) {
+    if (typeof photo === 'string' && !item.photos.includes(photo)) throw Error('Zdjęcie nie należy do tego wpisu.')
+    if (typeof photo !== 'string' && (!['image/jpeg', 'image/png', 'image/webp'].includes(photo.type) || !photo.size || photo.size > 10 * 1024 * 1024)) throw Error('Zdjęcie musi być JPG, PNG lub WebP do 10 MB.')
+  }
+  const photos: string[] = []
+  for (const photo of input.photos) photos.push(typeof photo === 'string' ? photo : await uploadPublicationPhoto(item.id, photo))
+  const mainPhoto = photos[input.photos.indexOf(input.mainPhoto!)] ?? ''
+  const placements = [...new Set<Placement>(['members', ...input.placements])]
+  const ref = doc(db, 'announcements', item.id), editorUid = uid()
+  await runTransaction(db, async transaction => {
+    const current = await transaction.get(ref)
+    if (!current.exists() || current.data().ready === false) throw Error('Wpis nie jest gotowy do edycji.')
+    const version = current.data().editVersion ?? 0
+    if (version !== (item.editVersion ?? 0)) throw Error('Wpis został zmieniony. Otwórz edycję ponownie, aby nie nadpisać zmian.')
+    transaction.update(ref, { subject, body, kind: input.kind, category: input.category.trim(), dateLabel: input.dateLabel.trim(), placements, photos, mainPhoto,
+      publicStatus: placements.some(value => value !== 'members') ? 'pending' : 'private', approvedBy: null, approvedAt: null,
+      editVersion: version + 1, updatedAt: serverTimestamp(), updatedBy: editorUid })
+  })
 }
 export async function createAnnouncement(subject: string, body: string, kind: Kind, authorName: string) {
   return createPublication(subject, body, kind, authorName, ['members'])

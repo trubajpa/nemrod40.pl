@@ -3,11 +3,11 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { ProtectedRoute } from '../auth/ProtectedRoute'
 import { AnnouncementsPage } from './AnnouncementsPage'
-const mocks = vi.hoisted(() => ({ auth: vi.fn(), subscribe: vi.fn(), details: vi.fn(), create: vi.fn(), approve: vi.fn(), comment: vi.fn(), toggle: vi.fn() }))
+const mocks = vi.hoisted(() => ({ auth: vi.fn(), subscribe: vi.fn(), details: vi.fn(), create: vi.fn(), approve: vi.fn(), comment: vi.fn(), toggle: vi.fn(), update: vi.fn() }))
 vi.mock('../auth/useAuth', () => ({ useAuth: mocks.auth }))
 vi.mock('../devices/photoStorage', () => ({ photoStorageEnabled: true }))
 vi.mock('./PublicationPhoto', () => ({ PublicationPhoto: () => null }))
-vi.mock('./repository', () => ({ kinds: ['impreza', 'spotkanie', 'ustalenie', 'czyn', 'aktualność', 'inne'], subscribeAnnouncements: mocks.subscribe, subscribeDetails: mocks.details, createPublication: mocks.create, approvePublication: mocks.approve, addAnnouncementComment: mocks.comment, toggleReaction: mocks.toggle }))
+vi.mock('./repository', () => ({ kinds: ['impreza', 'spotkanie', 'ustalenie', 'czyn', 'aktualność', 'inne'], subscribeAnnouncements: mocks.subscribe, subscribeDetails: mocks.details, createPublication: mocks.create, approvePublication: mocks.approve, addAnnouncementComment: mocks.comment, toggleReaction: mocks.toggle, updatePublication: mocks.update }))
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.auth.mockReturnValue({ user: { uid: 'member' }, profile: { displayName: 'Jan Testowy' }, isActiveMember: true, loading: false, role: 'member' })
@@ -25,7 +25,7 @@ it('jeden formularz zapisuje wiele miejsc i jasno pokazuje oczekiwanie na zatwie
   fireEvent.click(screen.getByLabelText('Aktualności')); fireEvent.click(screen.getByLabelText('Działalność'))
   expect(screen.getByText(/Do tego czasu wpis i zdjęcia/)).toBeInTheDocument()
   fireEvent.click(screen.getByText('Zapisz wpis'))
-  await waitFor(() => expect(mocks.create).toHaveBeenCalledWith('Ognisko', 'Zapraszamy wszystkich.', 'aktualność', 'Jan Testowy', ['members', 'news', 'activity'], [], 0))
+  await waitFor(() => expect(mocks.create).toHaveBeenCalledWith('Ognisko', 'Zapraszamy wszystkich.', 'aktualność', 'Jan Testowy', ['members', 'news', 'activity'], [], 0, { category: '', dateLabel: '' }))
   expect(await screen.findByText(/Wpis dostępny dla członków/)).toBeInTheDocument()
 })
 it('wybiera wiele zdjęć, zdjęcie główne i kolejność galerii', async () => {
@@ -34,7 +34,7 @@ it('wybiera wiele zdjęć, zdjęcie główne i kolejność galerii', async () =>
   fireEvent.change(screen.getByLabelText(/Zdjęcia \(maksymalnie/), { target: { files: [a, b] } })
   fireEvent.click(screen.getByRole('button', { name: 'Przesuń a.jpg później' }))
   fireEvent.change(screen.getByLabelText('Tytuł'), { target: { value: 'Galeria' } }); fireEvent.change(screen.getByLabelText('Treść'), { target: { value: 'Zdjęcia.' } }); fireEvent.click(screen.getByText('Zapisz wpis'))
-  await waitFor(() => expect(mocks.create).toHaveBeenCalledWith('Galeria', 'Zdjęcia.', 'inne', 'Jan Testowy', ['members'], [b, a], 1))
+  await waitFor(() => expect(mocks.create).toHaveBeenCalledWith('Galeria', 'Zdjęcia.', 'inne', 'Jan Testowy', ['members'], [b, a], 1, { category: '', dateLabel: '' }))
 })
 it('tylko administrator otrzymuje akcję zatwierdzenia obu publicznych miejsc', async () => {
   mocks.auth.mockReturnValue({ ...mocks.auth(), role: 'admin' }); view()
@@ -44,9 +44,18 @@ it('tylko administrator otrzymuje akcję zatwierdzenia obu publicznych miejsc', 
 it('członek dodaje komentarz bez odpowiedzi i nie ma akcji zatwierdzenia', async () => {
   view()
   expect(screen.queryByRole('button', { name: /Zatwierdź/ })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Edytuj wpis' })).not.toBeInTheDocument()
   expect(screen.getByText('1 komentarzy')).toBeInTheDocument(); expect(screen.queryByText('Dodaj odpowiedź')).not.toBeInTheDocument()
   fireEvent.change(screen.getByLabelText('Komentarz'), { target: { value: 'Będę.' } }); fireEvent.click(screen.getByText('Dodaj komentarz'))
   await waitFor(() => expect(mocks.comment).toHaveBeenCalledWith('post', 'Będę.', 'Jan Testowy'))
+})
+it('administrator ma edycję, a data wydarzenia może zawierać sam miesiąc', async () => {
+  mocks.auth.mockReturnValue({ ...mocks.auth(), role: 'admin' }); view()
+  fireEvent.click(screen.getByRole('button', { name: 'Edytuj wpis' }))
+  fireEvent.change(screen.getByLabelText('Tytuł wpisu'), { target: { value: 'Nowy tytuł' } })
+  fireEvent.change(screen.getByLabelText('Data wydarzenia'), { target: { value: 'wrzesień 2026' } })
+  fireEvent.click(screen.getByText('Zapisz zmiany wpisu'))
+  await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({ id: 'post' }), expect.objectContaining({ subject: 'Nowy tytuł', dateLabel: 'wrzesień 2026' })))
 })
 it('dodaje i cofa serduszko oraz nie oferuje innych reakcji', async () => {
   let emit: (votes: { uid: string; type: string }[]) => void, selected = false

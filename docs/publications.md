@@ -17,7 +17,24 @@ Reguły dopuszczają zatwierdzenie tylko przez aktualnego aktywnego admina.
 Najpierw powstaje szkic ready=false. Autor przesyła do 12 zdjęć (JPG/PNG/WebP,
 do 10 MB) do `publications/{id}/{file}`, następnie zapisuje kolejność, zdjęcie
 główne i ready=true. Nieudany zapis nie pokazuje częściowego wpisu w listach.
-Po tym etapie autor nie może zmienić treści lub zdjęć zatwierdzanych przez admina.
+Po tym etapie zwykły autor nie może zmienić treści lub zdjęć zatwierdzanych przez admina.
+Aktywny administrator ma w panelu przy każdym wpisie formularz edycji tytułu,
+treści, typu, kategorii, miejsc wyświetlania, daty wydarzenia i galerii.
+`dateLabel` jest opcjonalnym tekstem (do 80 znaków), więc może zawierać sam
+miesiąc i rok. `createdAt` pozostaje rzeczywistą serwerową datą utworzenia.
+
+Edycja aktualizuje ten sam dokument: ID, `legacySlug`, autor, `createdAt`,
+komentarze i reakcje pozostają niezmienione. Transakcja sprawdza `editVersion`,
+zwiększa go i zapisuje `updatedAt`/`updatedBy`. Nieaktualny formularz nie
+nadpisuje zmian innego administratora. Po edycji wybór news/activity oznacza
+pending i wymaga ponownego zatwierdzenia; sam members oznacza private.
+Reguły sprawdzają rolę, dozwolone pola, wersję, audyt i całą galerię.
+
+Administrator dodaje nowe pliki przez ten sam mechanizm Storage do
+`publications/{id}/{file}`. Nowy plik nieprzypisany jeszcze do galerii jest
+prywatny nawet wtedy, gdy poprzednia wersja wpisu jest publiczna. Po usunięciu
+przypisania plik pozostaje w Storage i nie jest publicznie dostępny. Archiwalne
+ścieżki statyczne można zachować i przestawić wyłącznie z istniejącej galerii.
 Storage nie pozwala nadpisać obiektów. Publiczny odczyt wymaga approved,
 ready=true i obecności konkretnego pliku w photos. Nieprzypisane pliki pozostają
 prywatne. Blob jest pobierany przez getBlob i zwalniany po zamknięciu widoku;
@@ -30,8 +47,11 @@ z danych historycznych; nowy formularz i reguły pozwalają tylko na serduszko.
 
 Przejście zachowuje sześć starych aktualności, ich slugi, daty tekstowe,
 zdjęcia i film. Autor nieznany w starym materiale jest oznaczony nazwą koła.
-Adapter archiwum chroni dostępność tych treści do zakończenia migracji;
-legacySlug zapobiega duplikatom po imporcie. Opis i galeria Działalności
+Po zakończonej migracji listy i szczegóły odczytują aktualny dokument Firestore,
+również pod starym adresem `/aktualnosci/{legacySlug}`. Nowe wpisy mają stały
+adres `/aktualnosci/wpis/{id}` niezależny od tytułu. Statyczna kopia nie jest
+pokazywana przy braku dostępu, błędzie odczytu lub usunięciu miejsca
+wyświetlania. `legacySlug` zapobiega duplikatom po imporcie. Opis i galeria Działalności
 pozostają stałą treścią strony, a nowe wpisy pokazują się pod nimi.
 
 Migracja używa Admin SDK i poświadczeń środowiska serwera, nigdy klucza w

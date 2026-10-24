@@ -5,11 +5,13 @@ import { addAnnouncementComment, approvePublication, subscribeAnnouncements, sub
 import './announcements.css'
 import { PublicationForm } from './PublicationForm'
 import { PublicationPhoto } from './PublicationPhoto'
+import { PublicationEditForm } from './PublicationEditForm'
 
 const date = (value: number) => value ? new Date(value).toLocaleString('pl-PL') : 'Zapisywanie…'
 function AnnouncementCard({ item, uid, name, admin }: { item: Announcement; uid: string; name: string; admin: boolean }) {
   const [comments, setComments] = useState<Comment[]>([]), [votes, setVotes] = useState<Vote[]>([])
   const [body, setBody] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState('')
+  const [editing, setEditing] = useState(false), [editMessage, setEditMessage] = useState('')
   useEffect(() => subscribeDetails(item.id, setComments, setVotes, () => setError('Nie udało się odczytać komentarzy lub reakcji.')), [item.id])
   async function act(action: () => Promise<void>) {
     if (busy) return
@@ -18,11 +20,14 @@ function AnnouncementCard({ item, uid, name, admin }: { item: Announcement; uid:
   }
   const mine = votes.find(vote => vote.uid === uid)?.type
   return <article className="announcement-card">
-    <span className="eyebrow">{item.kind}</span><h2>{item.subject}</h2>
+    <span className="eyebrow">{item.category || item.kind}</span><h2>{item.subject}</h2>
     <p className="announcement-meta"><strong>{item.authorName}</strong> · <time>{item.dateLabel ?? date(item.createdAt)}</time></p>
     <p className="announcement-body">{item.body}</p>
     <div className="publication-gallery">{item.mainPhoto && <PublicationPhoto path={item.mainPhoto} alt={item.subject} />}{item.photos.filter(path => path !== item.mainPhoto).map(path => <PublicationPhoto key={path} path={path} alt={item.subject} />)}</div>
     <p>{item.publicStatus === 'approved' ? 'Zatwierdzony do publikacji publicznej' : item.publicStatus === 'pending' ? 'Publikacja publiczna oczekuje na zatwierdzenie' : 'Tylko dla zalogowanych'}</p>
+    {admin && !editing && <button className="button outline" type="button" onClick={() => { setEditing(true); setEditMessage('') }}>Edytuj wpis</button>}
+    {admin && editing && <PublicationEditForm item={item} onCancel={() => setEditing(false)} onSaved={() => { setEditing(false); setEditMessage('Zmiany zapisane. Wpisy przeznaczone do Aktualności lub Działalności wymagają ponownego zatwierdzenia.') }} />}
+    {editMessage && <p role="status">{editMessage}</p>}
     {admin && item.publicStatus === 'pending' && <button className="button" disabled={busy} onClick={() => void act(() => approvePublication(item.id))}>Zatwierdź publikację publiczną: {item.placements.filter(value => value !== 'members').map(value => value === 'news' ? 'Aktualności' : 'Działalność').join(', ')}</button>}
     <div className="announcement-reactions"><button type="button" aria-label="Serduszko" aria-pressed={mine === 'heart'} disabled={busy} onClick={() => void act(() => toggleReaction(item.id))}>♥ {votes.filter(vote => vote.type === 'heart').length}</button><span>{comments.length} komentarzy</span></div>
     {error && <p role="alert">{error}</p>}

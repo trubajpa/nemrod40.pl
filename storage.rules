@@ -12,7 +12,8 @@ service firebase.storage {
     match /publications/{id}/{file} {
       allow get: if member() || (published(id) && ('publications/' + id + '/' + file) in post(id).photos);
       allow list: if false;
-      allow create: if resource == null && member() && post(id).authorUid == request.auth.uid && post(id).ready == false
+      allow create: if resource == null && member()
+        && ((post(id).authorUid == request.auth.uid && post(id).ready == false) || (admin() && post(id).get('ready', true) == true))
         && file.matches('[A-Za-z0-9_.-]+') && request.resource.size > 0 && request.resource.size <= 10 * 1024 * 1024
         && request.resource.contentType in ['image/jpeg','image/png','image/webp'];
       allow update, delete: if false;

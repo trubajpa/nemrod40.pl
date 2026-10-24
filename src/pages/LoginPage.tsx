@@ -97,10 +97,11 @@ export function LoginPage() {
         <span className="eyebrow">Strefa członkowska</span>
         <h1>{resetMode ? 'Ustaw lub odzyskaj hasło' : 'Logowanie'}</h1>
         <p>{resetMode ? 'Podaj adres przypisany do konta. Wyślemy instrukcję ustawienia nowego hasła.' : 'Zaloguj się, aby przejść do materiałów przeznaczonych dla członków Koła.'}</p>
+        {resetMode && <p>Jeśli logujesz się wyłącznie przez Google, wróć do logowania i wybierz „Zaloguj przez Google”.</p>}
       </div>
 
       {!user && (error || accessError) && <div className="form-message error" role="alert">{accessError ?? error}</div>}
-      {resetSent && <div className="form-message success" role="status">Wysłaliśmy wiadomość z linkiem do ustawienia lub zmiany hasła. Sprawdź również folder spam.</div>}
+      {resetSent && <div className="form-message success" role="status">Jeśli istnieje konto z tym adresem obsługujące logowanie hasłem, otrzymasz wiadomość z linkiem do ustawienia lub zmiany hasła. Sprawdź również folder spam.</div>}
 
       {user && !isActiveMember ? <div role="status"><h2>{accessError === 'Wniosek o dostęp został odrzucony.' ? 'Wniosek odrzucony' : accessError ?? 'Oczekujesz na zatwierdzenie'}</h2><p>{user.email}</p><p>{accessError === 'Wniosek o dostęp został odrzucony.' ? 'Skontaktuj się z administratorem Koła.' : accessError === 'Dostęp został odebrany.' ? 'Wyloguj się i zaloguj ponownie, aby zgłosić nowy wniosek o dostęp.' : 'Administrator rozpatrzy Twój wniosek. Po zatwierdzeniu uzyskasz dostęp.'}</p><button className="button outline" onClick={() => void logout()}>Wyloguj się</button></div> : resetMode ? <form className="auth-form" onSubmit={handleReset}>
         <label htmlFor="reset-email">Login (adres e-mail)</label>
@@ -120,7 +121,7 @@ export function LoginPage() {
             <button type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? 'Ukryj hasło' : 'Pokaż hasło'}>{showPassword ? 'Ukryj' : 'Pokaż'}</button>
           </div>
           <button className="button full-button" type="submit" disabled={busy || loading}>{busy ? 'Logowanie…' : 'Zaloguj się'}</button>
-          <button className="text-button" type="button" disabled={busy} onClick={() => { setResetMode(true); setError(null); clearAccessError() }}>Ustaw lub odzyskaj hasło</button>
+          <button className="text-button" type="button" disabled={busy} onClick={() => { setResetMode(true); setError(null); clearAccessError() }}>Nie pamiętam hasła / Ustaw hasło</button>
         </form>
       </>}
       <Link className="public-back-link" to="/">← Wróć do strony publicznej</Link>

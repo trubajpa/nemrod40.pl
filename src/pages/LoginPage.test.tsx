@@ -100,7 +100,7 @@ it('wysyła polską wiadomość ustawienia hasła z powrotem do logowania', asyn
   mocks.useAuth.mockReturnValue(inactiveAuth)
   mocks.sendPasswordResetEmail.mockReset().mockResolvedValue(undefined)
   renderLogin()
-  await userEvent.click(screen.getByRole('button', { name: 'Ustaw lub odzyskaj hasło' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Nie pamiętam hasła / Ustaw hasło' }))
   await userEvent.type(screen.getByLabelText('Login (adres e-mail)'), 'member@example.test')
   await userEvent.click(screen.getByRole('button', { name: 'Wyślij link' }))
   expect(auth.languageCode).toBe('pl')

@@ -11,3 +11,4 @@ const options = { region: 'europe-west1', maxInstances: 3, memory: '256MiB', tim
 // independently verifies the current server-side authorizedUsers admin entry.
 export const listAppUsers = onCall(options, request => service.list(request))
 export const manageAppUser = onCall(options, request => service.change(request))
+export const sendAppPasswordReset = onCall(options, request => service.sendPasswordReset(request))

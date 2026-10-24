@@ -1,5 +1,6 @@
-import { FieldValue } from 'firebase-admin/firestore'
+import { FieldValue, Timestamp } from 'firebase-admin/firestore'
 import { HttpsError } from 'firebase-functions/v2/https'
+import { PASSWORD_RESET_COOLDOWN_MS, passwordResetState, sendNativePasswordReset } from './passwordReset.mjs'
 
 const fail = (code, message) => { throw new HttpsError(code, message) }
 const normalize = email => email.toLowerCase()
@@ -7,7 +8,7 @@ const activeAdmin = data => data?.active === true && data.role === 'admin'
 const publicProfile = data => data ? { active: data.active === true, role: ['admin', 'member'].includes(data.role) ? data.role : null, displayName: data.displayName ?? '' } : null
 const iso = value => value?.toDate?.().toISOString() ?? null
 
-export function createUserService(auth, db) {
+export function createUserService(auth, db, { sendReset = email => sendNativePasswordReset(email, auth.app.options.projectId), now = Date.now } = {}) {
   async function actor(request) {
     if (!request.auth?.uid || typeof request.auth.token.email !== 'string') fail('unauthenticated', 'Zaloguj się ponownie.')
     const user = await auth.getUser(request.auth.uid).catch(() => fail('permission-denied', 'Brak uprawnień administratora.'))
@@ -37,8 +38,51 @@ export function createUserService(auth, db) {
         const active = !user.disabled && profile?.active === true
         return { uid: user.uid, email: user.email ?? '', displayName: profile?.displayName || user.displayName || access?.displayName || '', role: profile?.role ?? null,
           status: active ? 'active' : access?.status === 'pending' ? 'pending' : 'no-access', lastSignInTime: user.metadata.lastSignInTime || null,
-          disabled: user.disabled, emailVerified: user.emailVerified, authorizedUser: profile, accessRequest: access ? { status: access.status, requestedAt: iso(access.requestedAt) } : null }
+          disabled: user.disabled, emailVerified: user.emailVerified, passwordResetState: passwordResetState(user, profile), authorizedUser: profile, accessRequest: access ? { status: access.status, requestedAt: iso(access.requestedAt) } : null }
       }), nextPageToken: page.pageToken ?? null }
+    },
+    async sendPasswordReset(request) {
+      const caller = await requireAdmin(request)
+      const { uid, email, requestId, confirmed } = request.data ?? {}
+      if (typeof uid !== 'string' || !uid || uid.length > 128 || typeof email !== 'string' || email.length > 320
+        || typeof requestId !== 'string' || !/^[a-f0-9-]{36}$/.test(requestId) || confirmed !== true) fail('invalid-argument', 'Potwierdź odbiorcę wiadomości przed wysłaniem.')
+      const readTarget = async () => {
+        const target = await auth.getUser(uid).catch(() => fail('not-found', 'Nie znaleziono konta odbiorcy. Odśwież listę.'))
+        if (!target.email || normalize(target.email) !== normalize(email.trim())) fail('failed-precondition', 'Adres odbiorcy zmienił się. Odśwież listę i potwierdź go ponownie.')
+        return target
+      }
+      const checkTarget = (target, profile) => {
+        const state = passwordResetState(target, profile)
+        if (state === 'google-only') fail('failed-precondition', 'To konto loguje się przez Google. Użyj logowania Google. Dodanie hasła wymaga osobnego połączenia metod na tym samym koncie po zalogowaniu właściciela.')
+        if (state === 'other-provider') fail('failed-precondition', 'To konto korzysta z innej metody logowania. Dodanie hasła wymaga osobnego połączenia metod przez właściciela.')
+        if (state !== 'available') fail('failed-precondition', 'Link można wysłać tylko do aktywnego członka z adresem e-mail.')
+      }
+      const target = await readTarget(), targetRef = db.doc(`authorizedUsers/${normalize(target.email)}`)
+      const dispatch = db.doc(`passwordResetDispatches/${encodeURIComponent(uid)}`)
+      const reservation = await db.runTransaction(async tx => {
+        const [operator, member, previous] = await Promise.all([tx.get(caller.ref), tx.get(targetRef), tx.get(dispatch)])
+        if (!activeAdmin(operator.data())) fail('permission-denied', 'Brak uprawnień administratora.')
+        checkTarget(target, member.data())
+        const old = previous.data(), time = now()
+        if (old?.requestId === requestId && old.actorUid === caller.uid && old.status === 'sent') return false
+        if ((old?.nextAllowedAt?.toMillis?.() ?? 0) > time) fail('resource-exhausted', 'Wiadomość jest już wysyłana lub została niedawno wysłana. Spróbuj ponownie za 2 minuty.')
+        tx.set(dispatch, { actorUid: caller.uid, targetUid: uid, requestId, status: 'sending', reservedAt: Timestamp.fromMillis(time), nextAllowedAt: Timestamp.fromMillis(time + PASSWORD_RESET_COOLDOWN_MS) })
+        return true
+      })
+      if (!reservation) return { ok: true, alreadySent: true }
+      try {
+        // Recheck identity, email, provider and access immediately before delivery.
+        await requireAdmin(request)
+        checkTarget(await readTarget(), (await targetRef.get()).data())
+        await sendReset(target.email)
+      } catch (error) {
+        await dispatch.update({ status: 'failed', completedAt: FieldValue.serverTimestamp() }).catch(() => {})
+        if (error instanceof HttpsError) throw error
+        fail('unavailable', 'Nie udało się potwierdzić wysyłki. Sprawdź skrzynkę i spróbuj ponownie za 2 minuty.')
+      }
+      try { await dispatch.update({ status: 'sent', completedAt: FieldValue.serverTimestamp() }) }
+      catch { fail('unavailable', 'Wiadomość została wysłana, ale nie udało się zapisać potwierdzenia. Sprawdź skrzynkę przed ponowieniem.') }
+      return { ok: true, alreadySent: false }
     },
     async change(request) {
       const caller = await requireAdmin(request)

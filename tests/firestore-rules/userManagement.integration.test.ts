@@ -2,14 +2,14 @@
 import { readFile } from 'node:fs/promises'
 import { initializeTestEnvironment, assertFails, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
 import { initializeApp, deleteApp, type FirebaseApp } from 'firebase/app'
-import { getAuth, connectAuthEmulator, signInWithEmailAndPassword, signOut, signInWithCredential, GoogleAuthProvider, type Auth } from 'firebase/auth'
-import { getFirestore, connectFirestoreEmulator, doc, getDoc, terminate, type Firestore } from 'firebase/firestore'
+import { getAuth, connectAuthEmulator, signInWithEmailAndPassword, signOut, signInWithCredential, GoogleAuthProvider, confirmPasswordReset, sendPasswordResetEmail, type Auth } from 'firebase/auth'
+import { getFirestore, connectFirestoreEmulator, doc, getDoc, setDoc, terminate, type Firestore } from 'firebase/firestore'
 import { getFunctions, connectFunctionsEmulator, httpsCallable } from 'firebase/functions'
 import { beforeAll, beforeEach, afterEach, afterAll, it, expect, vi } from 'vitest'
 const holder=vi.hoisted(()=>({db:null as Firestore|null,auth:null as Auth|null}))
 vi.mock('../../src/lib/firebase',()=>({get db(){return holder.db},get auth(){return holder.auth}}))
 import { submitAccessRequest } from '../../src/auth/accessRequests'
-import { listUsersPage, changeUserAccess } from '../../src/auth/userManagement'
+import { listUsersPage, changeUserAccess, sendUserPasswordReset } from '../../src/auth/userManagement'
 const require = createRequire(new URL('../../functions/package.json', import.meta.url))
 const { initializeApp: initializeAdminApp, deleteApp: deleteAdminApp } = require('firebase-admin/app')
 const { getAuth: getAdminAuth } = require('firebase-admin/auth')
@@ -27,7 +27,7 @@ beforeAll(async()=>{
  if(process.env.FIREBASE_AUTH_EMULATOR_HOST!=='127.0.0.1:9099'||process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8080')throw new Error('Auth and Firestore emulators are required; production is forbidden')
  env=await initializeTestEnvironment({projectId:project,firestore:{rules:await readFile('firestore.rules','utf8'),host:'127.0.0.1',port:8080}})
 },60000)
-beforeEach(async()=>{await env.clearFirestore();await fetch(`http://127.0.0.1:9099/emulator/v1/projects/${project}/accounts`,{method:'DELETE'})})
+beforeEach(async()=>{await env.clearFirestore();await fetch(`http://127.0.0.1:9099/emulator/v1/projects/${project}/accounts`,{method:'DELETE'});oobStart=(await allResetCodes()).length})
 afterEach(async()=>{for(const c of clients){await terminate(c.db);await deleteApp(c.app)}clients.length=0})
 afterAll(async()=>{await env.cleanup();await deleteAdminApp(adminApp)})
 it('pełny przepływ: zgłoszenie → member → admin → member → odebranie → nowy wniosek → member',async()=>{
@@ -103,3 +103,74 @@ it('użytkownik logujący się hasłem może ponowić wniosek po odebraniu dost�
  const restored=(await adminDb.doc('authorizedUsers/passwordmember@example.test').get()).data()
  expect(restored.active).toBe(true);expect(restored.displayName).toBe('Name passwordmember')
 })
+
+const resetRequest=(uid='member',email=`${uid}@example.test`,requestId='00000000-0000-4000-8000-000000000001')=>({uid,email,requestId,confirmed:true as const})
+const reset=(c:ReturnType<typeof client>,data:object)=>httpsCallable(getFunctions(c.app,'europe-west1'),'sendAppPasswordReset')(data)
+let oobStart=0
+async function allResetCodes(){const response=await fetch(`http://127.0.0.1:9099/emulator/v1/projects/${project}/oobCodes`);return (await response.json()).oobCodes as {email:string;requestType:string;oobCode:string;oobLink:string}[]}
+async function resetCodes(){return (await allResetCodes()).slice(oobStart)}
+it('tylko admin wysyła link; konto i rola pozostają, a użytkownik ustawia hasło na tym samym UID',async()=>{
+ const admin=await account('admin','admin'),member=await account('member','member');use(admin)
+ const result=await sendUserPasswordReset(resetRequest());expect(result).toEqual({ok:true,alreadySent:false})
+ const codes=await resetCodes();expect(codes.map(c=>c.email)).toEqual(['member@example.test'])
+ expect(new URL(codes[0].oobLink).searchParams.get('continueUrl')).toBe('https://nemrod40.pl/logowanie')
+ const newPassword='changed-emulator-password-only'
+ await confirmPasswordReset(member.auth,codes[0].oobCode,newPassword)
+ await signOut(member.auth);const signed=await signInWithEmailAndPassword(member.auth,'member@example.test',newPassword)
+ expect(signed.user.uid).toBe('member')
+ expect((await adminDb.doc('authorizedUsers/member@example.test').get()).data().role).toBe('member')
+ expect((await adminAuth.listUsers()).users).toHaveLength(2)
+ expect(JSON.stringify(result)).not.toMatch(/oobCode|oobLink|password|https/)
+},60000)
+it('blokuje anonimowych, członków i cofniętych adminów oraz fałszywe potwierdzenie odbiorcy',async()=>{
+ const admin=await account('admin','admin'),member=await account('member','member'),anonymous=client()
+ await expect(reset(anonymous,resetRequest())).rejects.toMatchObject({code:'functions/unauthenticated'})
+ await expect(reset(member,resetRequest())).rejects.toMatchObject({code:'functions/permission-denied'})
+ await expect(reset(admin,{...resetRequest(),confirmed:false})).rejects.toMatchObject({code:'functions/invalid-argument'})
+ await expect(reset(admin,resetRequest('member','another@example.test'))).rejects.toMatchObject({code:'functions/failed-precondition'})
+ await adminDb.doc('authorizedUsers/admin@example.test').update({active:false})
+ await expect(reset(admin,resetRequest())).rejects.toMatchObject({code:'functions/permission-denied'})
+ expect((await resetCodes()).length).toBe(0)
+},60000)
+it('konta Google nie dostają hasła ani nowego UID, a nowe konto bez metody może dostać pierwszy link',async()=>{
+ const admin=await account('admin','admin'),g=await google(),uid=g.auth.currentUser!.uid
+ await adminDb.doc('authorizedUsers/google@example.test').set({active:true,role:'member',displayName:'Google Applicant'})
+ await expect(reset(admin,resetRequest(uid,'google@example.test'))).rejects.toMatchObject({code:'functions/failed-precondition'})
+ expect((await adminAuth.getUser(uid)).providerData.map((p:{providerId:string})=>p.providerId)).toEqual(['google.com'])
+ await adminAuth.createUser({uid:'first-password',email:'first@example.test'})
+ await adminDb.doc('authorizedUsers/first@example.test').set({active:true,role:'member',displayName:'First Password'})
+ await reset(admin,resetRequest('first-password','first@example.test'))
+ expect((await resetCodes()).map(c=>c.email)).toEqual(['first@example.test'])
+ expect((await adminAuth.getUser('first-password')).providerData).toHaveLength(0)
+ const firstCode=(await resetCodes()).find(c=>c.email==='first@example.test')!
+ const first=client()
+ await confirmPasswordReset(first.auth,firstCode.oobCode,'first-emulator-password-only')
+ const signed=await signInWithEmailAndPassword(first.auth,'first@example.test','first-emulator-password-only')
+ expect(signed.user.uid).toBe('first-password')
+ expect((await adminAuth.getUser('first-password')).providerData.map((p:{providerId:string})=>p.providerId)).toEqual(['password'])
+ expect((await adminDb.doc('authorizedUsers/first@example.test').get()).data()).toEqual({active:true,role:'member',displayName:'First Password'})
+ expect((await adminAuth.listUsers()).users).toHaveLength(3)
+},60000)
+it('transakcja blokuje równoczesną wysyłkę i klient nie może obejść limitu w Firestore',async()=>{
+ const admin=await account('admin','admin'),member=await account('member','member')
+ const results=await Promise.allSettled([reset(admin,resetRequest()),reset(admin,resetRequest('member','member@example.test','00000000-0000-4000-8000-000000000002'))])
+ expect(results.filter(r=>r.status==='fulfilled')).toHaveLength(1)
+ expect((await resetCodes()).length).toBe(1)
+ await expect(reset(admin,resetRequest('member','member@example.test','00000000-0000-4000-8000-000000000003'))).rejects.toMatchObject({code:'functions/resource-exhausted'})
+ for(const c of [admin,member]){
+  await assertFails(getDoc(doc(c.db,'passwordResetDispatches/member')))
+  await assertFails(setDoc(doc(c.db,'passwordResetDispatches/member'),{status:'sent'}))
+ }
+},60000)
+it('samodzielne odzyskanie hasła zachowuje tę samą polską ścieżkę i UID',async()=>{
+ const member=await account('member','member');member.auth.languageCode='pl'
+ await sendPasswordResetEmail(member.auth,'member@example.test',{url:'https://nemrod40.pl/logowanie',handleCodeInApp:false})
+ const codes=await resetCodes();expect(codes.map(c=>c.email)).toEqual(['member@example.test'])
+ expect(new URL(codes[0].oobLink).searchParams.get('continueUrl')).toBe('https://nemrod40.pl/logowanie')
+ await confirmPasswordReset(member.auth,codes[0].oobCode,'self-reset-emulator-password-only')
+ await signOut(member.auth)
+ const signed=await signInWithEmailAndPassword(member.auth,'member@example.test','self-reset-emulator-password-only')
+ expect(signed.user.uid).toBe('member')
+ expect((await adminAuth.getUserByEmail('member@example.test')).uid).toBe('member')
+ expect((await adminDb.doc('authorizedUsers/member@example.test').get()).data().role).toBe('member')
+},60000)

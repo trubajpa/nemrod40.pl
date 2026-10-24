@@ -71,7 +71,8 @@ export function LoginPage() {
     setBusy(true)
     setError(null)
     try {
-      await sendPasswordResetEmail(auth, email.trim())
+      auth.languageCode = 'pl'
+      await sendPasswordResetEmail(auth, email.trim(), { url: 'https://nemrod40.pl/logowanie', handleCodeInApp: false })
       setResetSent(true)
     } catch (resetError) {
       if (resetError instanceof FirebaseError && resetError.code === 'auth/user-not-found') {

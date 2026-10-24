@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { LoginPage } from './LoginPage'
+import { auth } from '../lib/firebase'
 
 const mocks = vi.hoisted(() => ({
   signInWithPopup: vi.fn(),
@@ -93,4 +94,15 @@ it('pokazuje stan oczekiwania i ukrywa formularz po zgłoszeniu Google', () => {
   expect(screen.getByRole('heading', { name: 'Oczekujesz na zatwierdzenie' })).toBeInTheDocument()
   expect(screen.getByText('pending@example.test')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Zaloguj przez Google' })).not.toBeInTheDocument()
+})
+
+it('wysyła polską wiadomość ustawienia hasła z powrotem do logowania', async () => {
+  mocks.useAuth.mockReturnValue(inactiveAuth)
+  mocks.sendPasswordResetEmail.mockReset().mockResolvedValue(undefined)
+  renderLogin()
+  await userEvent.click(screen.getByRole('button', { name: 'Ustaw lub odzyskaj hasło' }))
+  await userEvent.type(screen.getByLabelText('Login (adres e-mail)'), 'member@example.test')
+  await userEvent.click(screen.getByRole('button', { name: 'Wyślij link' }))
+  expect(auth.languageCode).toBe('pl')
+  expect(mocks.sendPasswordResetEmail).toHaveBeenCalledWith(auth, 'member@example.test', { url: 'https://nemrod40.pl/logowanie', handleCodeInApp: false })
 })

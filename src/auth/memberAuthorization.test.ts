@@ -6,9 +6,10 @@ describe('normalizeAuthorizedUserEmail', () => {
     expect(normalizeAuthorizedUserEmail('  Pawel.Trubaj@GMAIL.COM  ')).toBe('pawel.trubaj@gmail.com')
   })
 
-  it('wykrywa ryzyko różnej wielkości liter między tokenem i dokumentem', () => {
-    expect(authorizedUserIdentityMatches('Member@Example.test', 'member@example.test')).toBe(false)
+  it('matches token email casing against the canonical document ID', () => {
+    expect(authorizedUserIdentityMatches('Member@Example.test', 'member@example.test')).toBe(true)
     expect(authorizedUserIdentityMatches('member@example.test', 'member@example.test')).toBe(true)
+    expect(authorizedUserIdentityMatches('other@example.test', 'member@example.test')).toBe(false)
   })
 
   it('odrzuca nieaktywne profile i profile bez nazwy wymaganej przez reguły komentarzy', () => {

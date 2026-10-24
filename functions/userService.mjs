@@ -11,9 +11,9 @@ export function createUserService(auth, db) {
   async function actor(request) {
     if (!request.auth?.uid || typeof request.auth.token.email !== 'string') fail('unauthenticated', 'Zaloguj się ponownie.')
     const user = await auth.getUser(request.auth.uid).catch(() => fail('permission-denied', 'Brak uprawnień administratora.'))
-    if (user.disabled || user.email !== request.auth.token.email) fail('permission-denied', 'Brak uprawnień administratora.')
-    // Keep the same token-email identity as existing member/Storage rules.
-    return { uid: user.uid, email: user.email, ref: db.doc(`authorizedUsers/${user.email}`) }
+    if (user.disabled || !user.email || normalize(user.email) !== normalize(request.auth.token.email)) fail('permission-denied', 'Brak uprawnień administratora.')
+    // Use the same canonical identity as the application and Firebase rules.
+    return { uid: user.uid, email: normalize(user.email), ref: db.doc(`authorizedUsers/${normalize(user.email)}`) }
   }
   async function requireAdmin(request) {
     const caller = await actor(request)

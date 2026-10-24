@@ -2,9 +2,8 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function hasEmail() { return request.auth != null && request.auth.token.email is string; }
-    // E-mail w tokenie i identyfikator authorizedUsers muszą być identyczne,
-    // łącznie z wielkością liter (bez normalizacji istniejących kont).
-    function memberPath() { return /databases/$(database)/documents/authorizedUsers/$(request.auth.token.email); }
+    // Match the canonical lowercase authorizedUsers ID used by the app and backend.
+    function memberPath() { return /databases/$(database)/documents/authorizedUsers/$(request.auth.token.email.lower()); }
     function isMember() { return hasEmail() && exists(memberPath()) && get(memberPath()).data.active == true; }
     function member() { return get(memberPath()).data; }
     function isAdmin() { return isMember() && member().role == 'admin'; }

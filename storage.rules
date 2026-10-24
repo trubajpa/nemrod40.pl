@@ -3,10 +3,10 @@ service firebase.storage {
   match /b/{bucket}/o {
     function member() {
       return request.auth != null && request.auth.token.email is string
-        && firestore.exists(/databases/(default)/documents/authorizedUsers/$(request.auth.token.email))
-        && firestore.get(/databases/(default)/documents/authorizedUsers/$(request.auth.token.email)).data.active == true;
+        && firestore.exists(/databases/(default)/documents/authorizedUsers/$(request.auth.token.email.lower()))
+        && firestore.get(/databases/(default)/documents/authorizedUsers/$(request.auth.token.email.lower())).data.active == true;
     }
-    function admin() { return member() && firestore.get(/databases/(default)/documents/authorizedUsers/$(request.auth.token.email)).data.role == 'admin'; }
+    function admin() { return member() && firestore.get(/databases/(default)/documents/authorizedUsers/$(request.auth.token.email.lower())).data.role == 'admin'; }
     function post(id) { return firestore.get(/databases/(default)/documents/announcements/$(id)).data; }
     function published(id) { return post(id).get('ready', false) == true && post(id).get('publicStatus', 'private') == 'approved' && post(id).placements.hasAny(['news','activity']); }
     match /publications/{id}/{file} {

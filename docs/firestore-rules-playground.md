@@ -21,6 +21,6 @@ Reguł nie należy wdrażać przed wykonaniem poniższych prób. Używaj wyłąc
 | 15 | ta sama ścieżka | update | administrator | Próba zmiany `path`, `uploadedBy` lub `uploadedAt` | DENY |
 | 16 | dowolny dokument urządzenia, komentarza, usterki, przeglądu, naprawy lub medium | delete | member lub admin | — | DENY |
 | 17 | `authorizedUsers/member@example.test` | update | member lub admin | Próba ustawienia `role: admin` | DENY |
-| 18 | `devices/device-test` | get | token z e-mailem `Member@example.test`, istnieje tylko dokument lowercase | — | DENY — bezpieczne potwierdzenie ryzyka wielkości liter |
+| 18 | `devices/device-test` | get | token z e-mailem `Member@example.test`, istnieje tylko dokument lowercase | — | ALLOW — adres tokena normalizowany do małych liter |
 
 W testach transakcji należy zasymulować wszystkie zapisy jednocześnie: przegląd + aktualizacja urządzenia, naprawa + aktualizacje usterek + aktualizacja urządzenia oraz nowe medium + aktualizacja starego medium + aktualizacja urządzenia.

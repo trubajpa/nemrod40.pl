@@ -208,13 +208,13 @@ describe('firestore.rules w Local Emulator Suite', () => {
     await assertFails(setDoc(doc(db, 'devices/device-test/repairs/bad-label'), { ...repair, conditionLabel: 4 }))
   })
 
-  it('odrzuca odczyt urządzeń bez logowania, dla nieaktywnego konta i przy różnej wielkości liter e-maila', async () => {
+  it('denies anonymous and inactive users but accepts canonical email casing', async () => {
     await seed()
     await assertFails(getDoc(doc(context(), 'devices/device-test')))
     const inactive = testEnv.authenticatedContext('inactive-uid', { email: 'inactive@example.test' }).firestore()
     await assertFails(getDoc(doc(inactive, 'devices/device-test')))
-    const wrongCase = testEnv.authenticatedContext(MEMBER.uid, { email: 'Member@example.test' }).firestore()
-    await assertFails(getDoc(doc(wrongCase, 'devices/device-test')))
+    const mixedCase = testEnv.authenticatedContext(MEMBER.uid, { email: 'Member@example.test' }).firestore()
+    await assertSucceeds(getDoc(doc(mixedCase, 'devices/device-test')))
   })
 
   it('pozwala aktywnemu członkowi pobrać urządzenie i listę urządzeń', async () => {

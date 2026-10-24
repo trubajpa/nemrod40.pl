@@ -3,7 +3,7 @@ export function normalizeAuthorizedUserEmail(email: string) {
 }
 
 export function authorizedUserIdentityMatches(tokenEmail: string, documentId: string) {
-  return tokenEmail === documentId
+  return normalizeAuthorizedUserEmail(tokenEmail) === documentId
 }
 
 export function isAuthorizedMemberProfile(value: unknown): value is { active: true; displayName: string; role?: string } {

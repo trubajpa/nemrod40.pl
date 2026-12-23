@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, Navigate, NavLink, Route, Routes, useLocation, useParams } from 'react-router-dom'
+import { Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { PublicationDetail } from './announcements/PublicationDetail'
 import { news } from './data/news'
 import { ProtectedRoute } from './auth/ProtectedRoute'
-import { useAuth } from './auth/useAuth'
 import { LoginPage } from './pages/LoginPage'
-import { DevicePlaceholder, DevicesPage, MemberPanel } from './pages/MemberPages'
+import { DevicePlaceholder, DevicesPage } from './pages/MemberPages'
 import './App.css'
 import { PublicationsFeed } from './announcements/PublicationsFeed'
 import { AnnouncementsPage } from './announcements/AnnouncementsPage'
@@ -13,6 +12,8 @@ import { CircleMembersPage } from './pages/CircleMembersPage'
 import { UsersPage } from './pages/UsersPage'
 import { UserAccessPage } from './pages/UserAccessPage'
 import { ForumPage } from './forum/ForumPage'
+import { Navigation } from './navigation/Navigation'
+import { AccountPage } from './pages/AccountPage'
 
 const board = [
   { name: 'Mirosław Wyłupek', role: 'Prezes', image: '/images/board/miroslaw-wylupek-prezes.webp' },
@@ -34,20 +35,12 @@ function Icon({ name }: { name: 'menu' | 'close' | 'arrow' | 'mail' | 'pin' | 'c
 }
 
 function Layout() {
-  const [open, setOpen] = useState(false)
   const location = useLocation()
-  const { isActiveMember } = useAuth()
   useEffect(() => { window.scrollTo(0, 0) }, [location.pathname])
-  const links = [['/', 'Start'], ['/o-kole', 'O kole'], ['/aktualnosci', 'Aktualności'], ['/zarzad', 'Zarząd'], ['/dzialalnosc', 'Działalność'], ['/galeria', 'Galeria'], ['/kontakt', 'Kontakt']]
-  if (isActiveMember) links.push(['/forum', 'Forum'])
   return <>
     <a className="skip-link" href="#main">Przejdź do treści</a>
-    <header className="site-header"><div className="container header-inner">
-      <Link className="brand" to="/" aria-label="Nemrod – strona główna"><img src="/images/brand/logo-nemrod-v2.png" alt="" width="64" height="64"/><span><strong>Nemrod</strong><small>Koło Łowieckie nr 40 w Krzczonowie</small></span></Link>
-      <button className="menu-toggle" type="button" aria-expanded={open} aria-controls="main-nav" onClick={() => setOpen(!open)}><Icon name={open ? 'close' : 'menu'}/><span className="sr-only">{open ? 'Zamknij menu' : 'Otwórz menu'}</span></button>
-      <nav id="main-nav" className={open ? 'nav open' : 'nav'} aria-label="Główna nawigacja">{links.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'} onClick={() => setOpen(false)}>{label}</NavLink>)}<Link className="button button-small" to={isActiveMember ? '/panel' : '/logowanie'} onClick={() => setOpen(false)}>Strefa członkowska</Link></nav>
-    </div><div className="container build-revision" aria-label="Wersja aplikacji">Wersja {import.meta.env.VITE_BUILD_REVISION ?? 'lokalna'}</div></header>
-    <main id="main"><Routes><Route path="/" element={<Home/>}/><Route path="/o-kole" element={<About/>}/><Route path="/aktualnosci" element={<NewsList/>}/><Route path="/aktualnosci/:slug" element={<NewsDetail/>}/><Route path="/aktualnosci/wpis/:id" element={<PublicationRoute/>}/><Route path="/zarzad" element={<BoardPage/>}/><Route path="/dzialalnosc" element={<ActivitiesPage/>}/><Route path="/galeria" element={<GalleryPage/>}/><Route path="/kontakt" element={<Contact/>}/><Route path="/logowanie" element={<LoginPage/>}/><Route path="/strefa-czlonka" element={<Navigate to="/logowanie" replace/>}/><Route element={<ProtectedRoute/>}><Route path="/forum" element={<ForumPage/>}/><Route path="/forum/:topicId" element={<ForumPage/>}/><Route path="/panel" element={<MemberPanel/>}/><Route path="/panel/ogloszenia" element={<Navigate to="/panel/informacje" replace/>}/><Route path="/panel/informacje" element={<AnnouncementsPage/>}/><Route path="/panel/czlonkowie" element={<CircleMembersPage/>}/><Route path="/panel/dostep" element={<UserAccessPage/>}/><Route path="/panel/uzytkownicy" element={<UsersPage/>}/><Route path="/panel/urzadzenia" element={<DevicesPage/>}/><Route path="/panel/urzadzenia/:id" element={<DevicePlaceholder/>}/></Route><Route path="*" element={<NotFound/>}/></Routes></main>
+    <Navigation/>
+    <main id="main"><Routes><Route path="/" element={<Home/>}/><Route path="/o-kole" element={<About/>}/><Route path="/aktualnosci" element={<NewsList/>}/><Route path="/aktualnosci/:slug" element={<NewsDetail/>}/><Route path="/aktualnosci/wpis/:id" element={<PublicationRoute/>}/><Route path="/zarzad" element={<BoardPage/>}/><Route path="/dzialalnosc" element={<ActivitiesPage/>}/><Route path="/galeria" element={<GalleryPage/>}/><Route path="/kontakt" element={<Contact/>}/><Route path="/logowanie" element={<LoginPage/>}/><Route path="/strefa-czlonka" element={<Navigate to="/logowanie" replace/>}/><Route element={<ProtectedRoute/>}><Route path="/forum" element={<ForumPage/>}/><Route path="/forum/:topicId" element={<ForumPage/>}/><Route path="/konto" element={<AccountPage/>}/><Route path="/panel" element={<Navigate to="/konto" replace/>}/><Route path="/panel/ogloszenia" element={<Navigate to="/panel/informacje" replace/>}/><Route path="/panel/informacje" element={<AnnouncementsPage/>}/><Route path="/panel/czlonkowie" element={<CircleMembersPage/>}/><Route path="/panel/dostep" element={<UserAccessPage/>}/><Route path="/panel/uzytkownicy" element={<UsersPage/>}/><Route path="/panel/urzadzenia" element={<DevicesPage/>}/><Route path="/panel/urzadzenia/:id" element={<DevicePlaceholder/>}/></Route><Route path="*" element={<NotFound/>}/></Routes></main>
     <Footer/>
   </>
 }

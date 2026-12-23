@@ -6,7 +6,8 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts', './src/test/offlineFirebase.ts'],
-    exclude: ['functions/**', 'tests/firestore-rules/**', 'node_modules/**', '_import-local/**'],
+    exclude: ['functions/**', 'tests/firestore-rules/**', '**/node_modules/**', '**/*.local/**', '_import-local/**'],
+    maxWorkers: 4,
     clearMocks: true,
   },
 })

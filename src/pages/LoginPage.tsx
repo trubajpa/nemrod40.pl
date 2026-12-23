@@ -28,7 +28,7 @@ export function LoginPage() {
   const state = location.state as LoginLocationState | null
   const destination = state?.from?.pathname
     ? `${state.from.pathname}${state.from.search ?? ''}`
-    : '/panel'
+    : '/aktualnosci'
 
   if (!loading && isActiveMember) return <Navigate to={destination} replace />
 
@@ -94,7 +94,7 @@ export function LoginPage() {
         <span><strong>Nemrod</strong><small>Koło Łowieckie nr 40 w Krzczonowie</small></span>
       </Link>
       <div className="auth-heading">
-        <span className="eyebrow">Strefa członkowska</span>
+        <span className="eyebrow">Konto użytkownika</span>
         <h1>{resetMode ? 'Ustaw lub odzyskaj hasło' : 'Logowanie'}</h1>
         <p>{resetMode ? 'Podaj adres przypisany do konta. Wyślemy instrukcję ustawienia nowego hasła.' : 'Zaloguj się, aby przejść do materiałów przeznaczonych dla członków Koła.'}</p>
         {resetMode && <p>Jeśli logujesz się wyłącznie przez Google, wróć do logowania i wybierz „Zaloguj przez Google”.</p>}
@@ -110,7 +110,7 @@ export function LoginPage() {
         <button className="text-button" type="button" disabled={busy} onClick={() => { setResetMode(false); setResetSent(false); setError(null) }}>Wróć do logowania</button>
       </form> : <>
         <button className="google-button" type="button" onClick={handleGoogleLogin} disabled={busy || loading}><span aria-hidden="true">G</span>{busy ? 'Logowanie…' : 'Zaloguj przez Google'}</button>
-        <p className="google-help">Jeśli logowanie Google nie działa, sprawdź w Firebase, czy domena nemrod40.pl i localhost są dodane do „Authorized domains”.</p>
+        <p className="google-help">Możesz również zalogować się adresem e-mail i hasłem przypisanym do konta.</p>
         <div className="separator"><span>lub</span></div>
         <form className="auth-form" onSubmit={handleEmailLogin}>
           <label htmlFor="login-email">Login (adres e-mail)</label>

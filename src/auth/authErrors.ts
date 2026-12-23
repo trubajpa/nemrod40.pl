@@ -16,7 +16,10 @@ export function getAuthErrorMessage(error: unknown) {
     case 'auth/invalid-api-key':
       return 'Logowanie jest chwilowo niedostępne z powodu błędu konfiguracji.'
     case 'auth/operation-not-allowed':
-      return 'Logowanie Google nie jest włączone w projekcie Firebase. Włącz metodę logowania Google w Firebase Authentication.'
+      return 'Wybrana metoda logowania jest obecnie niedostępna. Skontaktuj się z administratorem Koła.'
+    case 'auth/expired-action-code':
+    case 'auth/invalid-action-code':
+      return 'Link do ustawienia hasła wygasł lub został już użyty. Poproś o nowy link na stronie logowania.'
     case 'auth/account-exists-with-different-credential':
       return 'Konto z tym adresem e-mail korzysta z innej metody logowania. Zaloguj się właściwą metodą.'
     case 'auth/invalid-credential':

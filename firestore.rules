@@ -4,7 +4,7 @@ service cloud.firestore {
     function hasEmail() { return request.auth != null && request.auth.token.email is string; }
     // Match the canonical lowercase authorizedUsers ID used by the app and backend.
     function memberPath() { return /databases/$(database)/documents/authorizedUsers/$(request.auth.token.email.lower()); }
-    function isMember() { return hasEmail() && exists(memberPath()) && get(memberPath()).data.active == true; }
+    function isMember() { return hasEmail() && exists(memberPath()) && get(memberPath()).data.active == true && get(memberPath()).data.role in ['member', 'admin']; }
     function member() { return get(memberPath()).data; }
     function isAdmin() { return isMember() && member().role == 'admin'; }
     function ownAudit(data) { return data.createdBy == request.auth.uid && data.updatedBy == request.auth.uid && data.createdAt == request.time && data.updatedAt == request.time; }

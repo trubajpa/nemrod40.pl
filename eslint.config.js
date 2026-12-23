@@ -6,7 +6,7 @@ import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist', '_import-local/**']),
+  globalIgnores(['dist', '_import-local/**', '**/*.local/**']),
   {
     files: ['scripts/device-number-index.mjs'],
     extends: [js.configs.recommended],
@@ -21,6 +21,7 @@ export default defineConfig([
       reactRefresh.configs.vite,
     ],
     languageOptions: {
+      parserOptions: { tsconfigRootDir: import.meta.dirname },
       globals: globals.browser,
     },
   },

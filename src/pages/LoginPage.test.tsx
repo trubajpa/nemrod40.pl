@@ -106,3 +106,26 @@ it('wysyła polską wiadomość ustawienia hasła z powrotem do logowania', asyn
   expect(auth.languageCode).toBe('pl')
   expect(mocks.sendPasswordResetEmail).toHaveBeenCalledWith(auth, 'member@example.test', { url: 'https://nemrod40.pl/logowanie', handleCodeInApp: false })
 })
+
+it('błędne hasło pokazuje bezpieczny komunikat bez danych dostawcy', async () => {
+  mocks.useAuth.mockReturnValue(inactiveAuth)
+  mocks.signInWithEmailAndPassword.mockReset().mockRejectedValue(new FirebaseError('auth/invalid-credential', 'provider payload'))
+  renderLogin()
+  await userEvent.type(screen.getByLabelText('Login (adres e-mail)'), 'member@example.test')
+  await userEvent.type(screen.getByLabelText('Hasło', { exact: true }), 'test-only-password')
+  await userEvent.click(screen.getByRole('button', { name: 'Zaloguj się' }))
+  expect(mocks.signInWithEmailAndPassword).toHaveBeenCalledWith(auth, 'member@example.test', 'test-only-password')
+  expect(await screen.findByRole('alert')).toHaveTextContent('Nieprawidłowy login lub hasło.')
+  expect(screen.getByRole('alert')).not.toHaveTextContent('provider payload')
+})
+
+it('błąd sieci przy resecie pozwala ponowić próbę i nie ujawnia szczegółów', async () => {
+  mocks.useAuth.mockReturnValue(inactiveAuth)
+  mocks.sendPasswordResetEmail.mockReset().mockRejectedValue(new FirebaseError('auth/network-request-failed', 'provider payload'))
+  renderLogin()
+  await userEvent.click(screen.getByRole('button', { name: 'Nie pamiętam hasła / Ustaw hasło' }))
+  await userEvent.type(screen.getByLabelText('Login (adres e-mail)'), 'member@example.test')
+  await userEvent.click(screen.getByRole('button', { name: 'Wyślij link' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Sprawdź internet')
+  expect(screen.getByRole('button', { name: 'Wyślij link' })).toBeEnabled()
+})

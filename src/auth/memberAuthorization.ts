@@ -8,6 +8,7 @@ export function authorizedUserIdentityMatches(tokenEmail: string, documentId: st
 
 export function isAuthorizedMemberProfile(value: unknown): value is { active: true; displayName: string; role?: string } {
   if (!value || typeof value !== 'object') return false
-  const profile = value as { active?: unknown; displayName?: unknown }
-  return profile.active === true && typeof profile.displayName === 'string' && Boolean(profile.displayName.trim())
+  const profile = value as { active?: unknown; displayName?: unknown; role?: unknown }
+  return profile.active === true && ['member', 'admin'].includes(profile.role as string)
+    && typeof profile.displayName === 'string' && Boolean(profile.displayName.trim())
 }

@@ -4,7 +4,8 @@ service firebase.storage {
     function member() {
       return request.auth != null && request.auth.token.email is string
         && firestore.exists(/databases/(default)/documents/authorizedUsers/$(request.auth.token.email.lower()))
-        && firestore.get(/databases/(default)/documents/authorizedUsers/$(request.auth.token.email.lower())).data.active == true;
+        && firestore.get(/databases/(default)/documents/authorizedUsers/$(request.auth.token.email.lower())).data.active == true
+        && firestore.get(/databases/(default)/documents/authorizedUsers/$(request.auth.token.email.lower())).data.role in ['member', 'admin'];
     }
     function admin() { return member() && firestore.get(/databases/(default)/documents/authorizedUsers/$(request.auth.token.email.lower())).data.role == 'admin'; }
     function post(id) { return firestore.get(/databases/(default)/documents/announcements/$(id)).data; }

@@ -16,5 +16,8 @@ describe('normalizeAuthorizedUserEmail', () => {
     expect(isAuthorizedMemberProfile({ active: false, displayName: 'Członek testowy' })).toBe(false)
     expect(isAuthorizedMemberProfile({ active: true, displayName: '' })).toBe(false)
     expect(isAuthorizedMemberProfile({ active: true, displayName: 'Członek testowy', role: 'member' })).toBe(true)
+    expect(isAuthorizedMemberProfile({ active: true, displayName: 'Administrator', role: 'admin' })).toBe(true)
+    expect(isAuthorizedMemberProfile({ active: true, displayName: 'Nieznana rola', role: 'guest' })).toBe(false)
+    expect(isAuthorizedMemberProfile({ active: true, displayName: 'Brak roli' })).toBe(false)
   })
 })

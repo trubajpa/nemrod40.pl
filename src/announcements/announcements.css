@@ -1,4 +1,13 @@
 .announcements-shell { max-width: 960px; }
+.news-create { margin-bottom:2rem; }
+.news-create>div { max-width:800px; }
+.news-card h2 { font-size:1.45rem; line-height:1.3; }
+.publication-actions { margin-block:1.5rem 2rem; }
+.publication-actions>.button { margin:0 .6rem .6rem 0; }
+.publication-actions .publication-editor { background:#fffdf8; padding:1.5rem; border:1px solid #dce3dc; border-radius:.6rem; }
+.publication-visibility { font-size:.8rem; color:#526254; }
+.publication-discussion form { display:grid; gap:1rem; }
+.publication-discussion form .button { justify-self:start; }
 .announcement-card { background: white; border: 1px solid #dce3dc; border-radius: .75rem; padding: 1.5rem; margin: 1.5rem 0; }
 .announcement-card form, form.announcement-card { display: grid; gap: 1rem; }
 .announcement-card label { display: grid; gap: .4rem; font-weight: 600; }

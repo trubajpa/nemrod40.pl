@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { initializeTestEnvironment, assertFails, assertSucceeds, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
-import { doc, getDoc, getDocs, collection, setDoc, updateDoc, serverTimestamp, type Firestore } from 'firebase/firestore'
+import { doc, getDoc, getDocs, collection, query, where, setDoc, updateDoc, serverTimestamp, type Firestore } from 'firebase/firestore'
 import { ref, getBytes, uploadBytes, type FirebaseStorage } from 'firebase/storage'
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 
@@ -8,7 +8,7 @@ const holder = vi.hoisted(() => ({ db: null as Firestore | null, storage: null a
 vi.mock('../../src/lib/firebase', () => ({ get db() { return holder.db }, auth: holder.auth }))
 vi.mock('../../src/devices/photoStorage', () => ({ photoStorageEnabled: true }))
 vi.mock('firebase/storage', async original => ({ ...await original<typeof import('firebase/storage')>(), getStorage: () => holder.storage }))
-import { updatePublication, approvePublication, createPublication, type PublicationEditInput } from '../../src/announcements/repository'
+import { updatePublication, approvePublication, createPublication, addAnnouncementComment, toggleReaction, type PublicationEditInput } from '../../src/announcements/repository'
 import { normalizePublication } from '../../src/announcements/model'
 
 let env: RulesTestEnvironment
@@ -26,7 +26,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   await env.clearFirestore(); await env.clearStorage()
   await env.withSecurityRulesDisabled(async c => {
-    for (const uid of ['admin', 'member', 'other', 'inactive']) await setDoc(doc(c.firestore(), 'authorizedUsers', `${uid}@example.test`), { active: uid !== 'inactive', role: uid === 'admin' ? 'admin' : 'member', displayName: uid })
+    for (const uid of ['admin', 'admin2', 'member', 'other', 'inactive']) await setDoc(doc(c.firestore(), 'authorizedUsers', `${uid}@example.test`), { active: uid !== 'inactive', role: uid.startsWith('admin') ? 'admin' : 'member', displayName: uid })
     await setDoc(doc(c.firestore(), 'announcements/post'), { subject: 'Pierwotny tytuł', body: 'Pierwotna treść', kind: 'inne', authorUid: 'member', authorName: 'member', createdAt: new Date('2026-01-01'), ready: true, placements: ['members', 'news'], publicStatus: 'approved', approvedBy: 'admin', approvedAt: new Date('2026-01-02'), photos: paths, mainPhoto: paths[0] })
     await setDoc(doc(c.firestore(), 'announcements/post/comments/kept'), { body: 'Zachowany komentarz', authorUid: 'other', createdAt: new Date(1000) })
     await setDoc(doc(c.firestore(), 'announcements/post/reactions/other'), { uid: 'other', type: 'heart', createdAt: new Date(1000) })
@@ -81,6 +81,35 @@ it('rechecks current revision rather than overwriting another administrator', as
   await updatePublication(stale, changes())
   await expect(updatePublication(stale, changes({ subject: 'Stara wersja' }))).rejects.toThrow('Wpis został zmieniony')
   expect((await saved()).subject).toBe('Nowy tytuł')
+})
+
+it('a second administrator edits and approves another author on the same document', async () => {
+  actor('admin2')
+  const before = await saved()
+  await updatePublication(await item(), changes())
+  await approvePublication('post')
+  expect(await saved()).toMatchObject({ authorUid: before.authorUid, authorName: before.authorName, createdAt: before.createdAt, updatedBy: 'admin2', approvedBy: 'admin2', publicStatus: 'approved' })
+  expect((await getDoc(doc(holder.db!, 'announcements/post/comments/kept'))).exists()).toBe(true)
+  expect((await getDoc(doc(holder.db!, 'announcements/post/reactions/other'))).exists()).toBe(true)
+})
+
+it('the unified public query includes news/activity once and excludes private records; member discussion keeps its existing path', async () => {
+  await env.withSecurityRulesDisabled(async c => {
+    await setDoc(doc(c.firestore(), 'announcements/activity-only'), { ...await saved(), placements: ['members', 'activity'] })
+    await setDoc(doc(c.firestore(), 'announcements/private'), { ...await saved(), placements: ['members'], publicStatus: 'private' })
+  })
+  const anonymous = env.unauthenticatedContext().firestore()
+  const publicQuery = query(collection(anonymous, 'announcements'), where('publicStatus', '==', 'approved'), where('ready', '==', true), where('placements', 'array-contains-any', ['news', 'activity']))
+  expect((await assertSucceeds(getDocs(publicQuery))).size).toBe(2)
+  await assertFails(getDoc(doc(anonymous, 'announcements/private')))
+  await assertFails(getDocs(collection(anonymous, 'announcements/post/comments')))
+  actor('member'); await addAnnouncementComment('post', 'Pod aktualnością', 'member'); await toggleReaction('post'); await toggleReaction('post')
+  await addAnnouncementComment('private', 'Dyskusja wewnętrzna', 'member'); await toggleReaction('private')
+  await assertFails(getDocs(collection(anonymous, 'announcements/private/comments')))
+  await assertFails(getDoc(doc(anonymous, 'announcements/private/reactions/member')))
+  expect((await getDocs(collection(holder.db!, 'announcements/post/comments'))).size).toBe(2)
+  expect((await getDoc(doc(holder.db!, 'announcements/post/reactions/member'))).exists()).toBe(false)
+  await assertFails(updateDoc(doc(holder.db!, 'announcements/post'), { body: 'Niedozwolona edycja przez autora' }))
 })
 
 it('retains the legacy URL and permits reordering only existing legacy images', async () => {

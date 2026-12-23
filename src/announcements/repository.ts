@@ -22,6 +22,10 @@ export function subscribePublications(placement: Placement, member: boolean, nex
 export function subscribeAnnouncements(next: (rows: Publication[]) => void, error: () => void) {
   return subscribePublications('members', true, next, error)
 }
+export function subscribeNews(member: boolean, next: (rows: Publication[]) => void, error: () => void) {
+  const source = member ? collection(db, 'announcements') : query(collection(db, 'announcements'), where('publicStatus', '==', 'approved'), where('ready', '==', true), where('placements', 'array-contains-any', ['news', 'activity']))
+  return onSnapshot(source, snapshot => next(snapshot.docs.map(row => normalizePublication(row.id, row.data())).filter(row => row.ready).sort((a, b) => b.createdAt - a.createdAt)), error)
+}
 export function subscribePublication(id: string, next: (item: Publication | null) => void, error: () => void) {
   return onSnapshot(doc(db, 'announcements', id), snapshot => next(snapshot.exists() ? normalizePublication(snapshot.id, snapshot.data()) : null), error)
 }

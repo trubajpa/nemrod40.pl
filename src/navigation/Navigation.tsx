@@ -3,7 +3,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import './navigation.css'
 
-export const APP_VERSION = '1.1.0'
+export const APP_VERSION = '1.1.1'
 
 export function Navigation() {
   const { user, role, isActiveMember, loading, logout } = useAuth()
@@ -46,8 +46,8 @@ export function Navigation() {
       <button ref={toggle} className="menu-toggle" type="button" aria-label={open ? 'Zamknij menu' : 'Otwórz menu'} aria-expanded={open} aria-controls="main-nav" onClick={() => { closeMenus(); setOpen(!open) }}><span aria-hidden="true">{open ? '✕' : '☰'}</span></button>
       <nav id="main-nav" className={open ? 'nav grouped-nav open' : 'nav grouped-nav'} aria-label="Główna nawigacja" key={location.pathname}>
         {item('/', 'Start')}
-        <details className="nav-group" name="main-navigation"><summary>O kole</summary><div className="nav-submenu">{item('/o-kole', 'Historia i tradycja')}{item('/zarzad', 'Zarząd')}{item('/dzialalnosc', 'Działalność')}{isActiveMember && item('/panel/czlonkowie', 'Członkowie koła')}</div></details>
-        <details className="nav-group" name="main-navigation"><summary>Informacje</summary><div className="nav-submenu">{item('/aktualnosci', 'Aktualności')}{item('/galeria', 'Galeria')}{isActiveMember && <>{item('/panel/informacje', 'Ogłoszenia')}{item('/forum', 'Forum')}{item('/panel/urzadzenia', 'Rejestr urządzeń łowieckich')}</>}</div></details>
+        <details className="nav-group" name="main-navigation"><summary>O kole<DisclosureIcon/></summary><div className="nav-submenu">{item('/o-kole', 'Historia i tradycja')}{item('/zarzad', 'Zarząd')}{item('/dzialalnosc', 'Działalność')}{isActiveMember && item('/panel/czlonkowie', 'Członkowie koła')}</div></details>
+        <details className="nav-group" name="main-navigation"><summary>Informacje<DisclosureIcon/></summary><div className="nav-submenu">{item('/aktualnosci', 'Aktualności')}{item('/galeria', 'Galeria')}{isActiveMember && <>{item('/forum', 'Forum')}{item('/panel/urzadzenia', 'Rejestr urządzeń łowieckich')}</>}</div></details>
         {item('/kontakt', 'Kontakt')}
       </nav>
       <div className="header-account">
@@ -61,4 +61,8 @@ export function Navigation() {
 
 function AccountIcon() {
   return <svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 22v-2a8 8 0 0 1 16 0v2"/></svg>
+}
+
+function DisclosureIcon() {
+  return <svg className="disclosure-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10"/><path className="disclosure-vertical" d="M8 3v10"/></svg>
 }

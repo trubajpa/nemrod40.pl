@@ -2,25 +2,26 @@ import { useState, type FormEvent } from 'react'
 import { createPublication, kinds } from './repository'
 import type { Kind, Placement } from './model'
 import { photoStorageEnabled } from '../devices/photoStorage'
-export function PublicationForm({ name }: { name: string }) {
+export function PublicationForm({ name, title = 'Dodaj wpis', initialPlacements = ['members'], onCreated }: { name: string; title?: string; initialPlacements?: Placement[]; onCreated?: (id: string) => void }) {
   const [subject, setSubject] = useState(''), [body, setBody] = useState(''), [kind, setKind] = useState<Kind>('inne')
   const [category, setCategory] = useState(''), [dateLabel, setDateLabel] = useState('')
-  const [placements, setPlacements] = useState<Placement[]>(['members']), [files, setFiles] = useState<File[]>([]), [main, setMain] = useState<File | null>(null)
+  const [placements, setPlacements] = useState<Placement[]>(initialPlacements), [files, setFiles] = useState<File[]>([]), [main, setMain] = useState<File | null>(null)
   const [busy, setBusy] = useState(false), [message, setMessage] = useState('')
   const requested = placements.some(value => value !== 'members')
   async function submit(event: FormEvent) {
     event.preventDefault(); if (busy || !subject.trim() || !body.trim()) return
     setBusy(true); setMessage('')
     try {
-      await createPublication(subject, body, kind, name, placements, files, Math.max(0, files.indexOf(main!)), { category, dateLabel })
+      const id = await createPublication(subject, body, kind, name, placements, files, Math.max(0, files.indexOf(main!)), { category, dateLabel })
       setSubject(''); setBody(''); setCategory(''); setDateLabel(''); setFiles([]); setMain(null); setMessage(requested ? 'Wpis dostępny dla członków. Publikacja publiczna oczekuje na zatwierdzenie administratora.' : 'Wpis dostępny tylko dla zalogowanych członków.')
+      onCreated?.(id)
     } catch { setMessage('Nie udało się zapisać wpisu lub zdjęć. Wpis nie został opublikowany; spróbuj ponownie.') }
     finally { setBusy(false) }
   }
   function move(index: number, step: number) {
     setFiles(current => { const copy = [...current]; [copy[index], copy[index + step]] = [copy[index + step], copy[index]]; return copy })
   }
-  return <form className="announcement-card" onSubmit={event => void submit(event)}><h2>Dodaj wpis</h2>
+  return <form className="announcement-card" onSubmit={event => void submit(event)}><h2>{title}</h2>
     <label>Tytuł<input value={subject} onChange={event => setSubject(event.target.value)} required maxLength={160} disabled={busy} /></label>
     <label>Typ<select value={kind} onChange={event => setKind(event.target.value as Kind)} disabled={busy}>{kinds.map(value => <option key={value}>{value}</option>)}</select></label>
     <label>Kategoria<input value={category} onChange={event => setCategory(event.target.value)} maxLength={80} disabled={busy} placeholder="np. Edukacja przyrodnicza" /></label>

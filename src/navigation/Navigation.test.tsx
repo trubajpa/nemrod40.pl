@@ -28,6 +28,8 @@ it.each(['member', 'admin'])('%s dostaje istniejące widoki; tylko administrator
   await userEvent.click(screen.getByText('Informacje', { selector: 'summary' }))
   expect(screen.getByRole('link', { name: 'Rejestr urządzeń łowieckich' })).toHaveAttribute('href', '/panel/urzadzenia')
   expect(screen.getByRole('link', { name: 'Forum' })).toHaveAttribute('href', '/forum')
+  expect(screen.getByRole('link', { name: 'Aktualności' })).toHaveAttribute('href', '/aktualnosci')
+  expect(screen.queryByText('Ogłoszenia')).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Otwórz menu' }))
   await userEvent.click(screen.getByLabelText('Menu konta'))
   expect(screen.getByRole('button', { name: 'Otwórz menu' })).toHaveAttribute('aria-expanded', 'false')

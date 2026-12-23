@@ -45,7 +45,7 @@ export function PublicationEditForm({ item, onCancel, onSaved }: { item: Publica
       <label>Data wydarzenia<input value={dateLabel} onChange={event => setDateLabel(event.target.value)} maxLength={80} placeholder="np. wrzesień 2026" /></label>
       <p>Możesz podać sam miesiąc i rok. Data utworzenia wpisu pozostaje bez zmian.</p>
       <fieldset><legend>Miejsca wyświetlania wpisu</legend>
-        <label><input type="checkbox" checked disabled />Informacje dla członków</label>
+        <label><input type="checkbox" checked disabled />Dostęp dla członków koła</label>
         {([['news', 'Aktualności'], ['activity', 'Działalność']] as const).map(([value, label]) => <label key={value}><input type="checkbox" checked={placements.includes(value)} onChange={event => setPlacements(current => event.target.checked ? [...current, value] : current.filter(place => place !== value))} />{label}</label>)}
       </fieldset>
       <label>Dodaj zdjęcia do wpisu<input type="file" multiple accept="image/jpeg,image/png,image/webp" disabled={!photoStorageEnabled} onChange={event => {

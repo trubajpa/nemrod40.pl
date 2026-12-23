@@ -1,10 +1,13 @@
 # Wspólna publikacja treści
 
-Jeden formularz w `/panel/informacje`, jedno repozytorium i jedna kolekcja
+Jeden formularz na liście `/aktualnosci`, jedno repozytorium i jedna kolekcja
 Firestore `announcements` (nazwa zachowana dla zgodności identyfikatorów).
-`/panel/ogloszenia` przekierowuje do informacji dla członków. Publiczne
-Aktualności, Działalność oraz aktualności na stronie głównej czytają ten sam
-model. Forum, konta i rejestr urządzeń pozostają niezależne.
+`/panel/ogloszenia` i `/panel/informacje` przekierowują do `/aktualnosci`.
+Gość widzi zatwierdzone wpisy z news lub activity; członek także istniejące
+wpisy wewnętrzne i oczekujące. Zapytanie publiczne używa array-contains-any,
+więc wpis widoczny w obu miejscach występuje na liście raz. Działalność oraz
+strona główna zachowują dotychczasowe wybory publikacji. Forum, konta i rejestr
+urządzeń pozostają niezależne. Nie przenosi się dokumentów ani podkolekcji.
 
 Wpis ma tytuł (`subject`), treść, autora/UID, serwerową datę, typ,
 `placements` (members/news/activity), `publicStatus` (private/pending/approved),
@@ -18,7 +21,10 @@ Najpierw powstaje szkic ready=false. Autor przesyła do 12 zdjęć (JPG/PNG/WebP
 do 10 MB) do `publications/{id}/{file}`, następnie zapisuje kolejność, zdjęcie
 główne i ready=true. Nieudany zapis nie pokazuje częściowego wpisu w listach.
 Po tym etapie zwykły autor nie może zmienić treści lub zdjęć zatwierdzanych przez admina.
-Aktywny administrator ma w panelu przy każdym wpisie formularz edycji tytułu,
+Aktywny administrator ma przycisk „Dodaj aktualność” na liście. Członek zachowuje
+możliwość zaproponowania wpisu; domyślnie jest on członkowski. Publiczna
+publikacja nadal wymaga zatwierdzenia administratora. Przy każdej przeglądanej
+publikacji administrator ma przycisk „Edytuj” i formularz edycji tytułu,
 treści, typu, kategorii, miejsc wyświetlania, daty wydarzenia i galerii.
 `dateLabel` jest opcjonalnym tekstem (do 80 znaków), więc może zawierać sam
 miesiąc i rok. `createdAt` pozostaje rzeczywistą serwerową datą utworzenia.
@@ -41,8 +47,10 @@ prywatne. Blob jest pobierany przez getBlob i zwalniany po zamknięciu widoku;
 getDownloadURL i linki z tokenami nie są używane. Rejestr urządzeń korzysta
 z tego samego pomocniczego pobierania blobów, z dotychczasowymi regułami.
 
-Komentarze bez odpowiedzi i jedno serduszko na UID są wyłącznie w strefie
-członkowskiej, również pod wpisami publicznymi. Stare kciuki nie są usuwane
+Komentarze bez odpowiedzi i jedno serduszko na UID są bezpośrednio pod treścią
+aktualności, dla aktywnych członków, również pod wpisami publicznymi. Gość nie
+subskrybuje komentarzy ani reakcji. Wylogowanie usuwa treści wewnętrzne z
+otwartego widoku i listy. Stare kciuki nie są usuwane
 z danych historycznych; nowy formularz i reguły pozwalają tylko na serduszko.
 
 Przejście zachowuje sześć starych aktualności, ich slugi, daty tekstowe,
@@ -53,6 +61,12 @@ adres `/aktualnosci/wpis/{id}` niezależny od tytułu. Statyczna kopia nie jest
 pokazywana przy braku dostępu, błędzie odczytu lub usunięciu miejsca
 wyświetlania. `legacySlug` zapobiega duplikatom po imporcie. Opis i galeria Działalności
 pozostają stałą treścią strony, a nowe wpisy pokazują się pod nimi.
+
+## Historyczna migracja — nie uruchamiać przy poprawkach 1.1.1
+
+Poniższy skrypt dotyczy historycznego połączenia, które już wykonano. Obecne
+poprawki scalają widoki tych samych dokumentów i nie wymagają migracji,
+wdrożenia nowych reguł ani indeksów.
 
 Migracja używa Admin SDK i poświadczeń środowiska serwera, nigdy klucza w
 przeglądarce. Domyślnie tylko raportuje plan. Tryb --apply uzupełnia stare

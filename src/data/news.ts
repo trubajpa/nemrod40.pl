@@ -41,12 +41,6 @@ export const news: NewsItem[] = [
     gallery: [1, 2].map((n) => ({ src: `/images/activities/ochrona-upraw/pasy-zaporowe-0${n}.webp`, alt: `Prace związane z ochroną upraw – ujęcie ${n}` })),
   },
   {
-    slug: 'biesiada-kola-lowieckiego-nemrod', title: 'Biesiada Koła Łowieckiego Nemrod', date: 'Grudzień 2025', category: 'Tradycja',
-    lead: 'Spotkanie członków i sympatyków służące wspólnocie i kultywowaniu tradycji.',
-    description: 'Spotkanie integracyjne członków i sympatyków Koła, służące kultywowaniu tradycji, budowaniu wspólnoty oraz podsumowaniu wspólnych działań.',
-    image: '/images/brand/logo-pzl-dekoracyjne.png', imageAlt: 'Dekoracyjny znak Polskiego Związku Łowieckiego', gallery: [], video: '/videos/biesiada-nemrod.mp4',
-  },
-  {
     slug: 'edukacja-przyrodnicza-w-terenie', title: 'Edukacja przyrodnicza w terenie', date: 'Listopad 2025', category: 'Edukacja',
     lead: 'Leśne zajęcia dla uczniów zakończone wspólnym ogniskiem.',
     description: 'Spotkanie z uczniami szkoły podstawowej zorganizowane we współpracy z leśnictwem. Zajęcia dotyczyły lasu, przyrody, zwierząt oraz roli odpowiedzialnej gospodarki łowieckiej. Spotkanie zakończyło się wspólnym ogniskiem.',

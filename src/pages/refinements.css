@@ -1,0 +1,13 @@
+.region-mark { filter:brightness(0) invert(1); }
+.hero .actions>.button { min-height:48px; }
+.publication-detail>.page-hero { padding-block:clamp(2rem,4vw,3rem); }
+.publication-detail>.section { padding-top:1.5rem; }
+.publication-bottom { display:flex; flex-wrap:wrap; align-items:center; gap:1rem 1.5rem; margin-top:1.5rem; padding-top:1rem; border-top:1px solid #dce3dc; }
+.publication-bottom>a { min-height:44px; display:inline-flex; align-items:center; }
+.publication-bottom .publication-actions { margin:0; }
+.publication-bottom .publication-actions:has(form) { flex-basis:100%; min-width:0; }
+.publication-bottom .publication-actions>.button { margin:.25rem .5rem .25rem 0; }
+.publication-options { min-width:0; }
+.publication-options label { display:flex; align-items:center; gap:.5rem; min-height:44px; }
+.publication-options p { font-weight:400; margin-block:.3rem; }
+@media(max-width:680px) { .hero .actions { align-items:stretch; } .hero .actions>.button { width:100%; justify-content:space-between; } .publication-bottom { gap:.6rem 1rem; } .publication-bottom .publication-actions { max-width:100%; } }

@@ -3,6 +3,7 @@ import { storagePhotoBlob } from '../lib/storagePhotos'
 import { photoStorageEnabled, photoStorageUnavailableMessage } from '../devices/photoStorage'
 export const validPublicationPhoto = (path: string) => /^publications\/[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+$/.test(path)
 export async function publicationPhotoUrl(path: string) {
+  if (/^memberMedia\/[A-Za-z0-9_-]+\/[a-f0-9]{64}\.(webp|jpg|jpeg|png)$/i.test(path)) return storagePhotoBlob(path)
   if (/^\/images\/(activities|events|brand)\/[A-Za-z0-9/_-]+\.(webp|jpg|jpeg|png)$/i.test(path)) return path
   if (!validPublicationPhoto(path)) throw new Error('Nieprawidłowa ścieżka zdjęcia.')
   if (!photoStorageEnabled) throw new Error(photoStorageUnavailableMessage)

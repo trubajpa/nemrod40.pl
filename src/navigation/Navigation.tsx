@@ -3,7 +3,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import './navigation.css'
 
-export const APP_VERSION = '1.1.1'
+export const APP_VERSION = '1.1.2'
 
 export function Navigation() {
   const { user, role, isActiveMember, loading, logout } = useAuth()

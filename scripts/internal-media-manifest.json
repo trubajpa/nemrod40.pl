@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "media": [
+    {
+      "source": "images/brand/logo-pzl-dekoracyjne.png",
+      "sha256": "a711336f8e583cd6dd9d5c0709b2dbd4ad501f810dc64941dd12a0c672319b7f",
+      "bytes": 29432,
+      "contentType": "image/png"
+    },
+    {
+      "source": "images/devices/ambona-33/ambona-33-01.webp",
+      "sha256": "c845e119117d08cd5d19d4033ffb990e6b57f3325c66570f9d8c8a872a18127d",
+      "bytes": 47098,
+      "contentType": "image/webp"
+    },
+    {
+      "source": "images/devices/ambona-33/ambona-33-02.webp",
+      "sha256": "9a320bea2fab58bf4782f91ff1c0c7b972602727b2eb234e02e33749a8b5f89c",
+      "bytes": 68416,
+      "contentType": "image/webp"
+    },
+    {
+      "source": "images/devices/ambona-33/ambona-33-03.webp",
+      "sha256": "6fbf69a60b17acb230da106cee79f286108a3da6878e797ae37caf1108622c61",
+      "bytes": 106096,
+      "contentType": "image/webp"
+    },
+    {
+      "source": "images/devices/ambona-33/ambona-33-04.webp",
+      "sha256": "298196f5c51dd215c7ecf49b5517963e0f5ad7b75ec6f41da7843fce7273cb1c",
+      "bytes": 281350,
+      "contentType": "image/webp"
+    },
+    {
+      "source": "images/devices/ambona-34/ambona-34-01.webp",
+      "sha256": "1b7cb0a67e59aa0dc3df64a70d84070fe12b0a4c5ce856c330c42cb940619852",
+      "bytes": 231068,
+      "contentType": "image/webp"
+    },
+    {
+      "source": "images/devices/ambona-34/ambona-34-02.webp",
+      "sha256": "9f66735c1593443172e58d07f883e07a22affabc39718abacca06c13f400b0b2",
+      "bytes": 383322,
+      "contentType": "image/webp"
+    },
+    {
+      "source": "images/devices/ambona-34/ambona-34-03.webp",
+      "sha256": "09e3f0afe322acab5d8316a73daf7183ea6c36c31bcb5593d95b49dad7576e0c",
+      "bytes": 268624,
+      "contentType": "image/webp"
+    },
+    {
+      "source": "images/devices/ambona-34/ambona-34-04.webp",
+      "sha256": "9bc343bd5914af8ab4e1ec7147dddc19c3e0a2404fcc6c7112d32eb815b43b1b",
+      "bytes": 387578,
+      "contentType": "image/webp"
+    },
+    {
+      "source": "videos/biesiada-nemrod.mp4",
+      "sha256": "7d595d6bd81703d152862f2b34ac1513aa20ce8d08d26cf5b6bc8bb0d6c13dcc",
+      "bytes": 11808082,
+      "contentType": "video/mp4"
+    }
+  ]
+}

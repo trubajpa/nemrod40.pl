@@ -30,7 +30,7 @@ it('administrator dodaje aktualność na liście, bez osobnego panelu', async ()
   fireEvent.change(screen.getByLabelText('Tytuł'), { target: { value: 'Ognisko' } })
   fireEvent.change(screen.getByLabelText('Treść'), { target: { value: 'Zapraszamy.' } })
   fireEvent.click(screen.getByText('Zapisz wpis'))
-  await waitFor(() => expect(mocks.create).toHaveBeenCalledWith('Ognisko', 'Zapraszamy.', 'inne', 'Jan Testowy', ['members', 'news'], [], 0, { category: '', dateLabel: '' }))
+  await waitFor(() => expect(mocks.create).toHaveBeenCalledWith('Ognisko', 'Zapraszamy.', 'inne', 'Jan Testowy', ['news'], [], 0, { category: '', dateLabel: '', visibility: 'members' }))
 })
 it('gość używa zapytania publicznego i nie dostaje formularza', () => {
   mocks.auth.mockReturnValue({ user: null, isActiveMember: false, loading: false })

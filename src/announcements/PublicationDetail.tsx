@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { publicationDate, type Publication } from './model'
+import { isPublicPublication, publicationState, publicationDate, type Publication } from './model'
+import { ProtectedVideo } from './ProtectedVideo'
 import { subscribePublication } from './repository'
 import { PublicationPhoto } from './PublicationPhoto'
 import './announcements.css'
@@ -14,18 +15,20 @@ export function PublicationDetail({ id }: { id: string }) {
   useEffect(() => subscribePublication(id, item => setLoaded({ id, item }), () => setLoaded({ id, item: null })), [id, isActiveMember])
   if (loaded?.id !== id) return <section className="section"><div className="container"><p role="status">Wczytywanie wpisu…</p></div></section>
   const item = loaded.item
-  if (!item || !item.ready || (!isActiveMember && (item.publicStatus !== 'approved' || !item.placements.some(place => place === 'news' || place === 'activity')))) return <section className="section"><div className="container"><h1>Wpis niedostępny</h1><p>Wpis jest niedostępny lub wymaga uprawnień członkowskich.</p><Link to="/aktualnosci">Wróć do aktualności</Link></div></section>
-  return <article>
+  if (!item || (!isActiveMember && !isPublicPublication(item))) return <section className="section"><div className="container"><h1>Wpis niedostępny</h1><p>Wpis jest niedostępny lub wymaga uprawnień członkowskich.</p><Link to="/aktualnosci">Wróć do aktualności</Link></div></section>
+  return <article className="publication-detail">
     <header className="page-hero"><div className="container"><span className="eyebrow">{item.category || item.kind} · {publicationDate(item)}</span><h1>{item.subject}</h1><p>{item.authorName}</p></div></header>
     <section className="section"><div className="container article">
-      {isActiveMember && <p className="publication-visibility">{item.publicStatus === 'approved' ? 'Publikacja publiczna' : item.publicStatus === 'pending' ? 'Dla członków · oczekuje na zatwierdzenie publiczne' : 'Tylko dla członków'}</p>}
-      <PublicationActions key={item.id} item={item}/>
       {item.mainPhoto && <PublicationPhoto path={item.mainPhoto} alt={item.subject} />}
       <p className="announcement-body">{item.body}</p>
-      {item.video && <video className="video" controls preload="metadata"><source src={item.video} type="video/mp4" />Twoja przeglądarka nie obsługuje filmu.</video>}
+      {isActiveMember && item.video && <ProtectedVideo path={item.video}/>}
       {item.photos.some(path => path !== item.mainPhoto) && <><h2>Galeria</h2><div className="publication-gallery">{item.photos.filter(path => path !== item.mainPhoto).map((path, index) => <PublicationPhoto key={path} path={path} alt={`${item.subject} — zdjęcie ${index + 1}`} />)}</div></>}
-      <PublicationDiscussion key={item.id} id={item.id}/>
-      <Link to="/aktualnosci">Wróć do aktualności</Link>
+      {item.ready && <PublicationDiscussion key={item.id} id={item.id}/>}
+      <div className="publication-bottom" role="group" aria-label="Nawigacja i ustawienia publikacji"><Link to="/aktualnosci">Wróć do aktualności</Link>
+        <span className="publication-visibility">{isPublicPublication(item) ? 'Publikacja publiczna' : 'Tylko dla zalogowanych'}</span>
+        {publicationState(item) !== 'published' && <span className="publication-visibility">{publicationState(item) === 'draft' ? 'Szkic' : 'Oczekuje na zatwierdzenie'}</span>}
+        <PublicationActions key={item.id} item={item}/>
+      </div>
     </div></section>
   </article>
 }

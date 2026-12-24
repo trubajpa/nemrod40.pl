@@ -68,7 +68,15 @@ service cloud.firestore {
     }
     function postPath(id) { return /databases/$(database)/documents/announcements/$(id); }
     function postReady(id) { return exists(postPath(id)) && get(postPath(id)).data.get('ready', true) == true; }
-    function publicPost(data) { return data.get('ready', false) == true && data.get('publicStatus', 'private') == 'approved' && data.placements.hasAny(['news','activity']); }
+    function publicPost(data) { return data.get('ready', false) == true && data.visibility == 'public' && data.workflowState == 'published' && data.internalOnly == false && data.placements.hasAny(['news','activity']); }
+    function internalPublication(id) { return id in ['legacy-biesiada-kola-lowieckiego-nemrod', 'internal-device-inventory']; }
+    function workflow(data) { return data.get('workflowState', data.get('ready', true) == false ? 'draft' : (data.get('publicStatus','private') == 'pending' ? 'pending' : 'published')); }
+    function accessShape(id, data) {
+      return data.visibility in ['members','public'] && data.workflowState in ['draft','pending','published']
+        && data.internalOnly == internalPublication(id)
+        && (!internalPublication(id) || data.visibility == 'members')
+        && data.publicStatus == (data.visibility == 'members' ? 'private' : (data.workflowState == 'published' ? 'approved' : 'pending'));
+    }
     function photoAt(data, id, index, existing) { return data.photos.size() <= index || (data.photos[index] is string && (data.photos[index].matches('publications/' + id + '/[A-Za-z0-9_.-]+') || data.photos[index] in existing)); }
     function gallery(data, id, existing) {
       return data.photos is list && data.photos.size() <= 12 && data.photos.toSet().size() == data.photos.size()
@@ -86,6 +94,7 @@ service cloud.firestore {
         && data.kind in ['impreza','spotkanie','ustalenie','czyn','aktualność','inne']
         && data.placements is list && data.placements.size() <= 3 && data.placements.hasAll(['members'])
         && data.placements.hasOnly(['news','activity','members']) && data.placements.toSet().size() == data.placements.size()
+        && data.placements.hasAny(['news','activity'])
         && publicationMetadata(data);
     }
     function validReaction(data, uid) {
@@ -93,37 +102,32 @@ service cloud.firestore {
         && uid == request.auth.uid && data.uid == uid && data.type == 'heart' && data.updatedAt == request.time;
     }
     match /announcements/{id} {
-      allow read: if isMember() || publicPost(resource.data);
+      allow get: if isMember() || (!internalPublication(id) && publicPost(resource.data));
+      allow list: if isMember() || publicPost(resource.data);
       allow create: if isMember() && id.matches('[A-Za-z0-9_-]+') && !id.matches('legacy-.*')
-        && request.resource.data.keys().hasAll(['subject','body','kind','authorUid','authorName','createdAt','placements','publicStatus','ready','photos','mainPhoto','approvedBy','approvedAt'])
-        && request.resource.data.keys().hasOnly(['subject','body','kind','authorUid','authorName','createdAt','placements','publicStatus','ready','photos','mainPhoto','approvedBy','approvedAt','category','dateLabel'])
-        && publicationMetadata(request.resource.data)
-        && announcementAuthor(request.resource.data)
-        && request.resource.data.subject is string && request.resource.data.subject.size() > 0 && request.resource.data.subject.size() <= 160
-        && request.resource.data.body is string && request.resource.data.body.size() > 0 && request.resource.data.body.size() <= 10000
-        && request.resource.data.kind in ['impreza','spotkanie','ustalenie','czyn','aktualność','inne']
-        && request.resource.data.placements is list && request.resource.data.placements.size() <= 3
-        && request.resource.data.placements.hasOnly(['news','activity','members']) && request.resource.data.placements.hasAll(['members'])
-        && request.resource.data.placements.toSet().size() == request.resource.data.placements.size()
-        && request.resource.data.ready == false && request.resource.data.photos == [] && request.resource.data.mainPhoto == ''
-        && request.resource.data.approvedBy == null && request.resource.data.approvedAt == null
-        && ((request.resource.data.placements.hasAny(['news','activity']) && request.resource.data.publicStatus == 'pending')
-          || (!request.resource.data.placements.hasAny(['news','activity']) && request.resource.data.publicStatus == 'private'));
-      allow update: if isMember() && ((resource.data.authorUid == request.auth.uid && resource.data.ready == false
+        && request.resource.data.keys().hasAll(['subject','body','kind','authorUid','authorName','createdAt','placements','visibility','workflowState','internalOnly','publicStatus','ready','photos','mainPhoto','approvedBy','approvedAt'])
+        && request.resource.data.keys().hasOnly(['subject','body','kind','authorUid','authorName','createdAt','placements','visibility','workflowState','internalOnly','publicStatus','ready','photos','mainPhoto','approvedBy','approvedAt','category','dateLabel'])
+        && editablePublication(request.resource.data) && accessShape(id,request.resource.data)
+        && !request.resource.data.internalOnly && announcementAuthor(request.resource.data)
+        && request.resource.data.ready == false && request.resource.data.workflowState == 'draft'
+        && request.resource.data.photos == [] && request.resource.data.mainPhoto == ''
+        && request.resource.data.approvedBy == null && request.resource.data.approvedAt == null;
+      allow update: if isMember() && (
+        (resource.data.authorUid == request.auth.uid && resource.data.ready == false && workflow(resource.data) == 'draft'
           && request.resource.data.ready == true && gallery(request.resource.data,id,[])
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['photos','mainPhoto','ready']))
-        || (isAdmin() && resource.data.ready == true && resource.data.publicStatus == 'pending'
-          && request.resource.data.publicStatus == 'approved' && resource.data.placements.hasAny(['news','activity'])
+          && accessShape(id,request.resource.data)
+          && request.resource.data.workflowState == (resource.data.visibility == 'public' ? 'pending' : 'published')
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['photos','mainPhoto','ready','workflowState','publicStatus']))
+        || (isAdmin() && resource.data.ready == true && workflow(resource.data) == 'pending'
+          && request.resource.data.workflowState == 'published' && accessShape(id,request.resource.data)
           && request.resource.data.approvedBy == request.auth.uid && request.resource.data.approvedAt == request.time
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['publicStatus','approvedBy','approvedAt']))
-        || (isAdmin() && resource.data.ready == true && request.resource.data.ready == true
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['subject','body','kind','category','dateLabel','placements','photos','mainPhoto','publicStatus','approvedBy','approvedAt','updatedAt','updatedBy','editVersion'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['workflowState','publicStatus','approvedBy','approvedAt']))
+        || (isAdmin() && request.resource.data.ready == resource.data.ready
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['subject','body','kind','category','dateLabel','placements','photos','mainPhoto','visibility','workflowState','internalOnly','publicStatus','updatedAt','updatedBy','editVersion'])
           && editablePublication(request.resource.data) && gallery(request.resource.data,id,resource.data.get('photos',[]))
+          && accessShape(id,request.resource.data) && request.resource.data.workflowState == workflow(resource.data)
           && request.resource.data.editVersion == resource.data.get('editVersion',0) + 1
-          && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == request.auth.uid
-          && request.resource.data.approvedBy == null && request.resource.data.approvedAt == null
-          && ((request.resource.data.placements.hasAny(['news','activity']) && request.resource.data.publicStatus == 'pending')
-            || (!request.resource.data.placements.hasAny(['news','activity']) && request.resource.data.publicStatus == 'private'))));
+          && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == request.auth.uid));
       allow delete: if false;
       match /comments/{commentId} {
         allow read: if isMember();

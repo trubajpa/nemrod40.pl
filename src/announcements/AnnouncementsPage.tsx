@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
-import { publicationDate, publicationUrl, type Publication } from './model'
+import { isPublicPublication, publicationState, publicationDate, publicationUrl, type Publication } from './model'
 import { subscribeNews } from './repository'
 import { PublicationForm } from './PublicationForm'
 import { PublicationPhoto } from './PublicationPhoto'
@@ -29,7 +29,7 @@ export function AnnouncementsPage() {
         {!current.items.length && <p>Nie ma jeszcze aktualności.</p>}
         <div className="publications-feed">{current.items.map(item => <article className="news-card" key={item.id}><Link to={publicationUrl(item)}>
           {item.mainPhoto && <div className="card-image"><PublicationPhoto path={item.mainPhoto} alt={item.subject}/></div>}
-          <div className="card-body"><div className="meta"><span>{item.category || item.kind}</span><time>{publicationDate(item)}</time></div><h2>{item.subject}</h2><p>{item.body.length > 240 ? item.body.slice(0, 240) + '…' : item.body}</p>{isActiveMember && <p className="publication-visibility">{item.publicStatus === 'approved' ? 'Publiczna' : item.publicStatus === 'pending' ? 'Dla członków · oczekuje na zatwierdzenie publiczne' : 'Dla członków'}</p>}<span className="text-link">Czytaj więcej →</span></div>
+          <div className="card-body"><div className="meta"><span>{item.category || item.kind}</span><time>{publicationDate(item)}</time></div><h2>{item.subject}</h2><p>{item.body.length > 240 ? item.body.slice(0, 240) + '…' : item.body}</p>{isActiveMember && <p className="publication-visibility">{isPublicPublication(item) ? 'Publiczna' : 'Tylko dla zalogowanych'}{publicationState(item) === 'pending' ? ' · oczekuje na zatwierdzenie' : ''}</p>}<span className="text-link">Czytaj więcej →</span></div>
         </Link></article>)}</div>
       </>}
     </div></section>

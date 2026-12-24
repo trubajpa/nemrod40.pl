@@ -13,8 +13,8 @@ beforeAll(async () => {
       await setDoc(doc(context.firestore(), `authorizedUsers/${role}@example.test`), { active: role !== 'inactive', displayName: role, ...(role === 'missing' ? {} : { role: role === 'inactive' ? 'member' : role }) })
     }
     await setDoc(doc(context.firestore(), 'devices/role-check'), { name: 'Test' })
-    await setDoc(doc(context.firestore(), 'announcements/role-public'), { ready: true, publicStatus: 'approved', placements: ['news'], photos: [] })
-    await setDoc(doc(context.firestore(), 'announcements/role-private'), { ready: true, publicStatus: 'private', placements: ['news'], photos: [] })
+    await setDoc(doc(context.firestore(), 'announcements/role-public'), { ready: true, visibility: 'public', workflowState: 'published', internalOnly: false, publicStatus: 'approved', placements: ['news'], photos: [] })
+    await setDoc(doc(context.firestore(), 'announcements/role-private'), { ready: true, visibility: 'members', workflowState: 'published', internalOnly: false, publicStatus: 'private', placements: ['news'], photos: [] })
     await uploadBytes(ref(context.storage(), 'devices/role-check/photo.webp'), new Uint8Array([1]), { contentType: 'image/webp' })
   })
 })

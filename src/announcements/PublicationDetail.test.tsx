@@ -42,7 +42,7 @@ it('każdy admin edytuje cudzą aktualność bezpośrednio pod jej treścią i z
   await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({ id: archive[0].id, authorName: archive[0].authorName }), expect.objectContaining({ subject: 'Poprawiony wpis' })))
   act(() => subscribe.mock.calls[0][1]({ ...archive[0], publicStatus: 'pending' }))
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(archive[0].subject)
-  fireEvent.click(screen.getByRole('button', { name: 'Zatwierdź publikację publiczną' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Zatwierd\u017a publikacj\u0119' }))
   await waitFor(() => expect(mocks.approve).toHaveBeenCalledWith(archive[0].id))
 })
 it('członek komentuje i reaguje pod aktualnością bez prawa do edycji', async () => {
@@ -58,6 +58,14 @@ it('gość nie odczytuje dyskusji, nie komentuje i nie edytuje', () => {
   view(); expect(mocks.details).not.toHaveBeenCalled()
   expect(screen.queryByLabelText('Komentarz')).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Edytuj' })).not.toBeInTheDocument()
+})
+it('places visibility and administrator editing after the discussion beside the return link', () => {
+  mocks.auth.mockReturnValue({ ...member, role: 'admin' }); view()
+  const bar = screen.getByRole('group', { name: 'Nawigacja i ustawienia publikacji' })
+  expect(bar).toContainElement(screen.getByRole('button', { name: 'Edytuj' }))
+  expect(bar).toContainElement(screen.getByRole('link', { name: 'Wróć do aktualności' }))
+  expect(bar).toContainElement(screen.getByText('Publikacja publiczna'))
+  expect(screen.getByText('Zachowany komentarz').compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 })
 it('wylogowanie usuwa prywatną treść oraz dyskusję z otwartego widoku', () => {
   mocks.auth.mockReturnValue(member)

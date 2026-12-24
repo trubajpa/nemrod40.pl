@@ -9,7 +9,8 @@ service firebase.storage {
     }
     function admin() { return member() && firestore.get(/databases/(default)/documents/authorizedUsers/$(request.auth.token.email.lower())).data.role == 'admin'; }
     function post(id) { return firestore.get(/databases/(default)/documents/announcements/$(id)).data; }
-    function published(id) { return post(id).get('ready', false) == true && post(id).get('publicStatus', 'private') == 'approved' && post(id).placements.hasAny(['news','activity']); }
+    function published(id) { return !(id in ['legacy-biesiada-kola-lowieckiego-nemrod','internal-device-inventory']) && post(id).get('ready', false) == true && post(id).visibility == 'public' && post(id).workflowState == 'published' && post(id).internalOnly == false && post(id).placements.hasAny(['news','activity']); }
+    match /memberMedia/{contentId}/{file} { allow get: if member(); allow list, write: if false; }
     match /memberPortraits/{uid}/{file} {
       allow get: if member()
         && firestore.exists(/databases/(default)/documents/memberPortraits/$(uid))
@@ -22,7 +23,7 @@ service firebase.storage {
       allow get: if member() || (published(id) && ('publications/' + id + '/' + file) in post(id).photos);
       allow list: if false;
       allow create: if resource == null && member()
-        && ((post(id).authorUid == request.auth.uid && post(id).ready == false) || (admin() && post(id).get('ready', true) == true))
+        && ((post(id).authorUid == request.auth.uid && post(id).ready == false) || admin())
         && file.matches('[A-Za-z0-9_.-]+') && request.resource.size > 0 && request.resource.size <= 10 * 1024 * 1024
         && request.resource.contentType in ['image/jpeg','image/png','image/webp'];
       allow update, delete: if false;

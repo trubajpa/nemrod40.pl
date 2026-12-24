@@ -22,7 +22,7 @@ it('saves title, body, category, placements, selected cover and gallery order wi
   fireEvent.click(screen.getByRole('button', { name: 'Przesuń zdjęcie 2 wcześniej' }))
   fireEvent.click(screen.getByLabelText('Zdjęcie główne 1'))
   fireEvent.click(screen.getByRole('button', { name: 'Zapisz zmiany wpisu' }))
-  await waitFor(() => expect(update).toHaveBeenCalledWith(item, expect.objectContaining({ subject: 'Nowy tytuł', body: 'Nowa treść', category: 'Prace gospodarcze', placements: ['members', 'news', 'activity'], photos: ['publications/post/b.jpg', 'publications/post/a.jpg'], mainPhoto: 'publications/post/b.jpg' })))
+  await waitFor(() => expect(update).toHaveBeenCalledWith(item, expect.objectContaining({ subject: 'Nowy tytuł', body: 'Nowa treść', category: 'Prace gospodarcze', placements: ['news', 'activity'], visibility: 'public', photos: ['publications/post/b.jpg', 'publications/post/a.jpg'], mainPhoto: 'publications/post/b.jpg' })))
   expect(saved).toHaveBeenCalledOnce()
 })
 it('previews a new photo locally and releases the blob when cancelling without saving', () => {

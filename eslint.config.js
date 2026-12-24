@@ -8,6 +8,11 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 export default defineConfig([
   globalIgnores(['dist', '_import-local/**', '**/*.local/**']),
   {
+    files: ['scripts/internal-content-plan.mjs', 'scripts/migrate-internal-content.mjs', 'scripts/internal-content-plan.test.mjs', 'scripts/check-private-artifact.mjs'],
+    extends: [js.configs.recommended],
+    languageOptions: { globals: globals.node },
+  },
+  {
     files: ['scripts/device-number-index.mjs'],
     extends: [js.configs.recommended],
     languageOptions: { globals: globals.node },

@@ -8,7 +8,7 @@ const holder = vi.hoisted(() => ({ db: null as Firestore | null, auth: { current
 vi.mock('../../src/lib/firebase', () => ({ get db() { return holder.db }, auth: holder.auth }))
 import { createPublication, addAnnouncementComment, toggleReaction, approvePublication } from '../../src/announcements/repository'
 let env: RulesTestEnvironment
-const announcement = () => ({ subject: 'Spotkanie', body: 'Zapraszamy.', kind: 'spotkanie', authorUid: 'member', authorName: 'Jan Testowy', createdAt: serverTimestamp(), placements: ['members', 'news', 'activity'], publicStatus: 'pending', ready: false, photos: [], mainPhoto: '', approvedBy: null, approvedAt: null })
+const announcement = () => ({ subject: 'Spotkanie', body: 'Zapraszamy.', kind: 'spotkanie', authorUid: 'member', authorName: 'Jan Testowy', createdAt: serverTimestamp(), placements: ['members', 'news', 'activity'], visibility: 'public', workflowState: 'draft', internalOnly: false, publicStatus: 'pending', ready: false, photos: [], mainPhoto: '', approvedBy: null, approvedAt: null })
 const comment = () => ({ body: 'Będę.', authorUid: 'member', authorName: 'Jan Testowy', createdAt: serverTimestamp() })
 const reaction = () => ({ uid: 'member', type: 'heart', createdAt: serverTimestamp(), updatedAt: serverTimestamp() })
 const dbFor = (uid: string) => env.authenticatedContext(uid, { email: `${uid}@example.test` }).firestore()
@@ -20,19 +20,19 @@ beforeEach(async () => {
   await env.clearFirestore()
   await env.withSecurityRulesDisabled(async ctx => {
     for (const [uid, active, role, displayName] of [['member', true, 'member', 'Jan Testowy'], ['other', true, 'member', 'Anna Testowa'], ['admin', true, 'admin', 'Admin'], ['inactive', false, 'member', 'Jan Testowy']] as const) await setDoc(doc(ctx.firestore(), 'authorizedUsers', `${uid}@example.test`), { active, role, displayName })
-    await setDoc(doc(ctx.firestore(), 'announcements/post'), { ...announcement(), ready: true })
+    await setDoc(doc(ctx.firestore(), 'announcements/post'), { ...announcement(), ready: true, workflowState: 'pending' })
   })
   holder.db = dbFor('member'); holder.auth.currentUser.uid = 'member'
 })
 afterAll(async () => { await env.cleanup() })
 it('członek tworzy wpis dla wielu miejsc; tylko admin zatwierdza publiczny odczyt, komentarze pozostają prywatne', async () => {
-  const id = await createPublication('Wpis', 'Treść', 'aktualność', 'Jan Testowy', ['news', 'activity'])
+  const id = await createPublication('Wpis', 'Treść', 'aktualność', 'Jan Testowy', ['news', 'activity'], [], 0, { visibility: 'public' })
   const anonymous = env.unauthenticatedContext().firestore()
   await assertFails(getDoc(doc(anonymous, 'announcements', id)))
   await assertFails(approvePublication(id))
   holder.db = dbFor('admin'); holder.auth.currentUser.uid = 'admin'; await approvePublication(id)
   await assertSucceeds(getDoc(doc(anonymous, 'announcements', id)))
-  for (const placement of ['news', 'activity']) expect((await assertSucceeds(getDocs(query(collection(anonymous, 'announcements'), where('publicStatus', '==', 'approved'), where('ready', '==', true), where('placements', 'array-contains', placement))))).size).toBe(1)
+  for (const placement of ['news', 'activity']) expect((await assertSucceeds(getDocs(query(collection(anonymous, 'announcements'), where('visibility', '==', 'public'), where('workflowState', '==', 'published'), where('internalOnly', '==', false), where('ready', '==', true), where('placements', 'array-contains', placement))))).size).toBe(1)
   await assertFails(getDocs(collection(anonymous, 'announcements')))
   holder.db = dbFor('member'); holder.auth.currentUser.uid = 'member'
   await addAnnouncementComment(id, 'Dołączam.', 'Jan Testowy')
@@ -42,12 +42,12 @@ it('członek tworzy wpis dla wielu miejsc; tylko admin zatwierdza publiczny odcz
   await assertFails(getDocs(collection(anonymous, 'announcements', id, 'reactions')))
 })
 it('prywatny wpis nie może być zatwierdzony; niegotowa galeria i zmiana zatwierdzonego wpisu są blokowane', async () => {
-  const privateId = await createPublication('Prywatny', 'Treść', 'inne', 'Jan Testowy', ['members'])
+  const privateId = await createPublication('Prywatny', 'Treść', 'inne', 'Jan Testowy', ['news'])
   await setDoc(doc(holder.db!, 'announcements/draft'), announcement())
   const admin = dbFor('admin')
-  for (const id of [privateId, 'draft']) await assertFails(updateDoc(doc(admin, 'announcements', id), { publicStatus: 'approved', approvedBy: 'admin', approvedAt: serverTimestamp() }))
+  for (const id of [privateId, 'draft']) await assertFails(updateDoc(doc(admin, 'announcements', id), { workflowState: 'published', publicStatus: 'approved', approvedBy: 'admin', approvedAt: serverTimestamp() }))
   await assertFails(updateDoc(doc(holder.db!, 'announcements/post'), { publicStatus: 'approved', approvedBy: 'member', approvedAt: serverTimestamp() }))
-  await assertSucceeds(updateDoc(doc(admin, 'announcements/post'), { publicStatus: 'approved', approvedBy: 'admin', approvedAt: serverTimestamp() }))
+  await assertSucceeds(updateDoc(doc(admin, 'announcements/post'), { workflowState: 'published', publicStatus: 'approved', approvedBy: 'admin', approvedAt: serverTimestamp() }))
   await assertFails(updateDoc(doc(holder.db!, 'announcements/post'), { body: 'Zmieniona treść' }))
   await assertFails(updateDoc(doc(admin, 'announcements/post'), { photos: ['publications/post/secret.jpg'] }))
 })
@@ -58,7 +58,7 @@ it('galeria ma kolejność i główne zdjęcie, nie pozwala na URL z tokenem ani
   await assertFails(updateDoc(doc(db, 'announcements/gallery'), { photos: ['publications/gallery/a.jpg'], mainPhoto: 'publications/gallery/other.jpg', ready: true }))
   await assertFails(updateDoc(doc(dbFor('other'), 'announcements/gallery'), { ready: true }))
   const photos = ['publications/gallery/b.jpg', 'publications/gallery/a.jpg']
-  await assertSucceeds(updateDoc(doc(db, 'announcements/gallery'), { photos, mainPhoto: photos[1], ready: true }))
+  await assertSucceeds(updateDoc(doc(db, 'announcements/gallery'), { photos, mainPhoto: photos[1], ready: true, workflowState: 'pending' }))
   expect((await getDoc(doc(db, 'announcements/gallery'))).data()?.photos).toEqual(photos)
 })
 it('blokuje podszywanie, cudze serduszka i odpowiedzi na komentarze', async () => {
@@ -95,9 +95,9 @@ it('migracja jest idempotentna, zachowuje ogłoszenia i dzieci oraz wszystkie sz
     await setDoc(doc(ctx.firestore(), 'announcements/old/comments/kept'), comment())
   })
   const run = () => promisify(execFile)(process.execPath, ['scripts/migrate-publications.mjs', '--project', 'demo-nemrod40', '--apply'], { env: process.env })
-  expect((await run()).stdout).toContain('"archivedNews":6')
+  expect((await run()).stdout).toContain('"archivedNews":5')
   expect((await run()).stdout).toContain('"archivedNews":0')
-  expect((await getDocs(collection(holder.db!, 'announcements'))).size).toBe(8)
+  expect((await getDocs(collection(holder.db!, 'announcements'))).size).toBe(7)
   const old = (await getDoc(doc(holder.db!, 'announcements/old'))).data()!
   expect(old.authorName).toBe('Jan Testowy'); expect(old.createdAt.toMillis()).toBe(1000); expect(old.publicStatus).toBe('private')
   expect((await getDoc(doc(holder.db!, 'announcements/old/comments/kept'))).exists()).toBe(true)

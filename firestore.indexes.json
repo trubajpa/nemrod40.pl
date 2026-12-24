@@ -1,9 +1,14 @@
 {
   "indexes": [{
     "collectionGroup": "announcements", "queryScope": "COLLECTION",
+    "fields": [{ "fieldPath": "placements", "arrayConfig": "CONTAINS" }, { "fieldPath": "publicStatus", "order": "ASCENDING" }, { "fieldPath": "ready", "order": "ASCENDING" }]
+  }, {
+    "collectionGroup": "announcements", "queryScope": "COLLECTION",
     "fields": [
       { "fieldPath": "placements", "arrayConfig": "CONTAINS" },
-      { "fieldPath": "publicStatus", "order": "ASCENDING" },
+      { "fieldPath": "visibility", "order": "ASCENDING" },
+      { "fieldPath": "workflowState", "order": "ASCENDING" },
+      { "fieldPath": "internalOnly", "order": "ASCENDING" },
       { "fieldPath": "ready", "order": "ASCENDING" }
     ]
   }],

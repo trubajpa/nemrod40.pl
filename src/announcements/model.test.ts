@@ -1,10 +1,10 @@
 import { expect, it } from 'vitest'
 import { archive, mergeArchive, normalizePublication, publicationDate, publicationUrl } from './model'
-it('zachowuje sześć aktualności, adresy i film oraz nie powiela zaimportowanych wpisów', () => {
-  expect(archive).toHaveLength(6)
-  expect(archive.some(item => item.video)).toBe(true)
+it('publiczne archiwum zachowuje pięć wpisów bez wewnętrznego filmu i bez duplikatów', () => {
+  expect(archive).toHaveLength(5)
+  expect(archive.some(item => item.video)).toBe(false)
   const imported = { ...archive[0], id: 'imported', subject: 'Nowa przyczepa transportowa' }
-  expect(mergeArchive([imported, ...archive.slice(1)], 'news')).toHaveLength(6)
+  expect(mergeArchive([imported, ...archive.slice(1)], 'news')).toHaveLength(5)
   expect(mergeArchive([imported], 'news')[0].id).toBe('imported')
   expect(mergeArchive([], 'activity')).toHaveLength(0)
 })

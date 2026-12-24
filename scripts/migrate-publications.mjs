@@ -18,7 +18,7 @@ let oldCount = 0, archiveCount = 0
 for (const row of existing.docs) {
   if (row.data().placements) continue
   oldCount++
-  if (apply) await row.ref.update({ placements: ['members'], publicStatus: 'private', ready: true, photos: [], mainPhoto: '', approvedBy: null, approvedAt: null })
+  if (apply) await row.ref.update({ placements: ['members','news'], visibility: 'members', workflowState: 'published', internalOnly: false, publicStatus: 'private', ready: true, photos: [], mainPhoto: '', approvedBy: null, approvedAt: null })
 }
 for (const item of news) {
   const ref = db.doc(`announcements/legacy-${item.slug}`)
@@ -30,7 +30,7 @@ for (const item of news) {
   archiveCount++
   if (apply) await ref.create({ subject: item.title, body: item.description, lead: item.lead, category: item.category, dateLabel: item.date, legacySlug: item.slug,
     authorUid: 'legacy-editorial', authorName: 'Koło Łowieckie nr 40 „Nemrod”', createdAt: Timestamp.fromMillis(0),
-    kind: 'aktualność', placements: ['news', 'members'], publicStatus: 'approved', approvedBy: 'legacy-editorial', approvedAt: Timestamp.now(), ready: true,
+    kind: 'aktualność', placements: ['news', 'members'], visibility: 'public', workflowState: 'published', internalOnly: false, publicStatus: 'approved', approvedBy: 'legacy-editorial', approvedAt: Timestamp.now(), ready: true,
     photos: [...new Set([item.image, ...item.gallery.map(photo => photo.src)])], mainPhoto: item.image, ...(item.video ? { video: item.video } : {}) })
 }
 console.log(JSON.stringify({ project, mode: apply ? 'apply' : 'dry-run', oldAnnouncements: oldCount, archivedNews: archiveCount }))

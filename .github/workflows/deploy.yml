@@ -65,6 +65,9 @@ jobs:
         env:
           VITE_PHOTO_STORAGE_ENABLED: 'true'
 
+      - name: Check public artifact for restricted material
+        run: node scripts/check-private-artifact.mjs
+
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v4
         with:

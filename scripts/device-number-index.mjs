@@ -7,7 +7,10 @@ const types=new Set(['ambona','zwyzka','pasnik','lizawka','inne'])
 const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex')
 export function planIndex(devices, project){
  const keys=new Map()
+ const ids=new Set()
  const entries=devices.map(({id,data})=>{
+  if(ids.has(id))throw Error(`Duplicate device ID: ${id}`)
+  ids.add(id)
   const raw=data.number
   if(!types.has(data.type)||(typeof raw!=='string'&&typeof raw!=='number'))throw Error(`Invalid identity: ${id}`)
   const number=String(raw).trim().toUpperCase()
@@ -52,8 +55,18 @@ export function indexClient({project,host,token,production=false,confirmProject}
   rollback:transaction=>request(':rollback',{transaction}),
  }
 }
-export async function dryRun(client,project){const plan=planIndex(await client.all('devices'),project);checkReservations(plan.entries,await client.all('deviceNumbers'));return plan}
-export async function applyIndex(client,manifest,{project,operator,activate=false,checkpoint=async()=>{}}){
+export function plannedDevicesFromStaging(staging){
+ const devices=(staging.stagedDevices??[]).map(device=>({id:device.proposedDocumentId,data:{type:device.type,number:device.number}}))
+ if(devices.length!==21||devices.some(device=>!device.id))throw Error('Planned staging must contain 21 complete identities')
+ return devices
+}
+export function mergeIdentities(existing, planned) {
+ const ids=new Map(existing.map(device=>[device.id,device]))
+ for(const device of planned){const old=ids.get(device.id);if(old&&(old.data.type!==device.data.type||String(old.data.number).trim().toUpperCase()!==String(device.data.number).trim().toUpperCase()))throw Error(`Conflicting planned identity: ${device.id}`);if(!old)ids.set(device.id,device)}
+ return [...ids.values()]
+}
+export async function dryRun(client,project,plannedDevices=[]){const plan=planIndex(mergeIdentities(await client.all('devices'),plannedDevices),project);checkReservations(plan.entries,await client.all('deviceNumbers'));return plan}
+export async function applyIndex(client,manifest,{project,operator,activate=false,checkpoint=async()=>{},plannedDevices=[]}){
  validateManifest(manifest,project)
  if(!operator?.trim())throw Error('Operator required')
  const buildId=manifest.digest
@@ -61,7 +74,7 @@ export async function applyIndex(client,manifest,{project,operator,activate=fals
  const transaction=await client.begin()
  try{
   const devices=await client.all('devices',transaction),reservations=await client.all('deviceNumbers',transaction),metadata=await client.all('deviceRegistry',transaction)
-  if(planIndex(devices,project).digest!==buildId)throw Error('Source changed since dry-run')
+  if(planIndex(mergeIdentities(devices,plannedDevices),project).digest!==buildId)throw Error('Source changed since dry-run')
   checkReservations(manifest.entries,reservations)
   const old=metadata.find(d=>d.id==='identityIndex')
   if(old?.data.ready===true){checkReservations(manifest.entries,reservations,true);if(old.data.digest!==buildId)throw Error('Active index has another manifest');await client.rollback(transaction);return {ready:true,count:manifest.entries.length,resumed:true}}
@@ -81,7 +94,7 @@ export async function applyIndex(client,manifest,{project,operator,activate=fals
  const verification=await client.begin()
  try{
   const devices=await client.all('devices',verification),reservations=await client.all('deviceNumbers',verification),metadata=await client.all('deviceRegistry',verification)
-  if(planIndex(devices,project).digest!==buildId)throw Error('Source changed during apply; index remains not ready')
+  if(planIndex(mergeIdentities(devices,plannedDevices),project).digest!==buildId)throw Error('Source changed during apply; index remains not ready')
   checkReservations(manifest.entries,reservations,true)
   const state=metadata.find(d=>d.id==='identityIndex')
   if(state?.data.buildId!==buildId||state.data.ready===true)throw Error('Build marker changed')
@@ -91,12 +104,13 @@ export async function applyIndex(client,manifest,{project,operator,activate=fals
 }
 async function main(){
  const args=process.argv.slice(2),options={};const flags=new Set(['--production','--activate','--freeze-confirmed'])
- for(let i=1;i<args.length;i++){const key=args[i];if(!['--project','--manifest','--operator','--confirm-project',...flags].includes(key)||key in options)throw Error('Unknown or duplicate argument');options[key]=flags.has(key)?true:args[++i];if(options[key]===undefined)throw Error('Missing argument value')}
- const mode=args[0];if(!['dry-run','apply'].includes(mode)||!options['--manifest'])throw Error('Usage: node scripts/device-number-index.mjs dry-run|apply --project PROJECT --manifest FILE [--operator NAME --freeze-confirmed --activate]')
+ for(let i=1;i<args.length;i++){const key=args[i];if(!['--project','--manifest','--planned','--operator','--confirm-project',...flags].includes(key)||key in options)throw Error('Unknown or duplicate argument');options[key]=flags.has(key)?true:args[++i];if(options[key]===undefined)throw Error('Missing argument value')}
+ const mode=args[0];if(!['dry-run','apply'].includes(mode)||!options['--manifest'])throw Error('Usage: node scripts/device-number-index.mjs dry-run|apply --project PROJECT --manifest FILE [--planned STAGING --operator NAME --freeze-confirmed --activate]')
  if(mode==='apply'&&!options['--freeze-confirmed'])throw Error('Confirm identity writes are frozen with --freeze-confirmed')
  const project=options['--project'],client=indexClient({project,host:process.env.FIRESTORE_EMULATOR_HOST,token:process.env.NEMROD_INDEX_ACCESS_TOKEN,production:options['--production'],confirmProject:options['--confirm-project']})
+ const plannedDevices=options['--planned']?plannedDevicesFromStaging(JSON.parse(await fs.readFile(path.resolve(options['--planned']),'utf8'))):[]
  const file=path.resolve(options['--manifest'])
- if(mode==='dry-run'){const manifest=await dryRun(client,project);await fs.writeFile(file,JSON.stringify(manifest,null,2)+'\n',{flag:'wx'});console.log(`Dry-run: ${manifest.entries.length} identities; manifest ${file}; no writes to Firestore`)}
- else {const manifest=JSON.parse(await fs.readFile(file,'utf8'));console.log(JSON.stringify(await applyIndex(client,manifest,{project,operator:options['--operator'],activate:!!options['--activate'],checkpoint:progress=>fs.writeFile(file+'.checkpoint.json',JSON.stringify(progress,null,2)+'\n')})))}
+ if(mode==='dry-run'){const manifest=await dryRun(client,project,plannedDevices);await fs.writeFile(file,JSON.stringify(manifest,null,2)+'\n',{flag:'wx'});console.log(`Dry-run: ${manifest.entries.length} identities; manifest ${file}; no writes to Firestore`)}
+ else {const manifest=JSON.parse(await fs.readFile(file,'utf8'));console.log(JSON.stringify(await applyIndex(client,manifest,{project,operator:options['--operator'],activate:!!options['--activate'],plannedDevices,checkpoint:progress=>fs.writeFile(file+'.checkpoint.json',JSON.stringify(progress,null,2)+'\n')})))}
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))main().catch(error=>{console.error(error.message);process.exitCode=1})

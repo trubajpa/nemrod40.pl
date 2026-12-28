@@ -1,8 +1,9 @@
 import { readFile } from 'node:fs/promises'
 import { initializeTestEnvironment, assertFails, assertSucceeds, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
 import { doc, setDoc } from 'firebase/firestore'
-import { ref, uploadBytes, getBytes, deleteObject } from 'firebase/storage'
-import { beforeAll, afterAll, describe, it } from 'vitest'
+import { ref, uploadBytes, getBytes, deleteObject, listAll } from 'firebase/storage'
+import { createMockUserToken } from '@firebase/util'
+import { beforeAll, afterAll, describe, it, expect } from 'vitest'
 let env:RulesTestEnvironment
 beforeAll(async()=>{
  if(process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8080'||process.env.FIREBASE_STORAGE_EMULATOR_HOST!=='127.0.0.1:9199')throw Error('Only demo local emulators allowed')
@@ -12,6 +13,13 @@ beforeAll(async()=>{
 afterAll(async()=>{await env?.clearStorage();await env?.clearFirestore();await env?.cleanup()})
 const storage=(role:string)=>env.authenticatedContext(role,{email:`${role}-storage@example.test`}).storage()
 describe('Storage permissions on demo-nemrod40',()=>{
+ it('admin can list a future device prefix using SDK and preflight REST request',async()=>{
+  await assertSucceeds(listAll(ref(storage('admin'),'devices/ambona-11')))
+  const token=createMockUserToken({sub:'admin',email:'admin-storage@example.test'},'demo-nemrod40')
+  const bucket=storage('admin').app.options.storageBucket!
+  const response=await fetch(`http://127.0.0.1:9199/v0/b/${bucket}/o?prefix=devices%2Fambona-11%2F&maxResults=1000`,{headers:{Authorization:`Firebase ${token}`}})
+  expect(response.status).toBe(200)
+ })
  it('admin uploads, member reads; anonymous cannot read',async()=>{const path='devices/storage-test/sample.webp';await assertSucceeds(uploadBytes(ref(storage('admin'),path),new Uint8Array([1,2,3]),{contentType:'image/webp'}));await assertSucceeds(getBytes(ref(storage('member'),path)));await assertFails(getBytes(ref(env.unauthenticatedContext().storage(),path)))})
  it('allows protected nested inventory paths',async()=>{const path='devices/storage-test/inventory-2026-05-09/nested.webp';await assertSucceeds(uploadBytes(ref(storage('admin'),path),new Uint8Array([1]),{contentType:'image/webp'}));await assertSucceeds(getBytes(ref(storage('member'),path)));await assertFails(getBytes(ref(env.unauthenticatedContext().storage(),path)))})
  it('member cannot upload; admin cannot overwrite or delete',async()=>{const path='devices/storage-test/immutable.webp';await assertSucceeds(uploadBytes(ref(storage('admin'),path),new Uint8Array([1]),{contentType:'image/webp'}));await assertFails(uploadBytes(ref(storage('member'),'devices/storage-test/member.webp'),new Uint8Array([1]),{contentType:'image/webp'}));await assertFails(uploadBytes(ref(storage('admin'),path),new Uint8Array([2]),{contentType:'image/webp'}));await assertFails(deleteObject(ref(storage('admin'),path)))})

@@ -13,7 +13,17 @@ export default defineConfig([
     languageOptions: { globals: globals.node },
   },
   {
-    files: ['scripts/device-number-index.mjs'],
+    files: ['scripts/device-number-index.mjs', 'scripts/device-import.mjs', 'scripts/device-import.test.mjs', 'scripts/prepare-device-import-v2.mjs', 'scripts/prepare-device-import-v3.mjs', 'scripts/import-login.mjs', 'scripts/import-login.node-test.mjs', 'scripts/preflight-import-v3.mjs'],
+    extends: [js.configs.recommended],
+    languageOptions: { globals: globals.node },
+  },
+  {
+    files: ['scripts/import-login-browser.mjs'],
+    extends: [js.configs.recommended],
+    languageOptions: { globals: globals.browser },
+  },
+  {
+    files: ['scripts/import-login-server.mjs'],
     extends: [js.configs.recommended],
     languageOptions: { globals: globals.node },
   },

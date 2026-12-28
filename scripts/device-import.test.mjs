@@ -3,17 +3,27 @@ import path from 'node:path'
 import os from 'node:os'
 import { afterEach, describe, expect, it } from 'vitest'
 import { analyzeStaging, fileHashes, resolvePhotoPath, REQUIRED_APPROVAL } from './device-import.mjs'
+import { planIndex, plannedDevicesFromStaging } from './device-number-index.mjs'
 
 const temporary = []
 afterEach(async () => { await Promise.all(temporary.splice(0).map(directory => fs.rm(directory, { recursive: true, force: true }))) })
 
 describe('device import safety', () => {
   it('requires the exact production approval phrase', () => {
-    expect(REQUIRED_APPROVAL).toBe('POTWIERDZAM IMPORT 21 URZĄDZEŃ, GPS I ZDJĘĆ')
+    expect(REQUIRED_APPROVAL).toBe('POTWIERDZAM IMPORT 21 URZĄDZEŃ I 106 ZDJĘĆ V3')
   })
 
   it('rejects paths outside the workspace', () => {
     expect(() => resolvePhotoPath('C:/repo', { origin: 'repository', path: '../secret.jpg' })).toThrow('outside workspace')
+  })
+
+  it('builds one collision-checked index from existing and 21 planned identities', () => {
+    const stagedDevices = Array.from({ length: 21 }, (_, index) => ({ proposedDocumentId: `ambona-${1001 + index}`, type: 'ambona', number: String(1001 + index) }))
+    const planned = plannedDevicesFromStaging({ stagedDevices })
+    const manifest = planIndex([{ id: 'legacy-random', data: { type: 'ambona', number: 1 } }, ...planned], 'nemrod40pl')
+    expect(manifest.entries).toHaveLength(22)
+    expect(manifest.entries.find(entry => entry.key === 'ambona-1')?.deviceId).toBe('legacy-random')
+    expect(() => planIndex([...planned, { id: 'duplicate', data: { type: 'ambona', number: '1001' } }], 'nemrod40pl')).toThrow('Collision')
   })
 
   it('keeps review-only staging blocked and reports collisions without writes', async () => {
@@ -26,5 +36,6 @@ describe('device import safety', () => {
     expect(report.readyForApply).toBe(false)
     expect(report.summary.collisionCount).toBeGreaterThan(0)
     expect(report.rows[0].blockers).toContain('Mapowanie statusu nie zostało zatwierdzone.')
+    expect(report.warnings.some(message => message.includes('identityIndex'))).toBe(true)
   })
 })
